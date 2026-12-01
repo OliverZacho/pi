@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
 import type { FollowedBrandCard } from "@/lib/follows-db";
 import type { PendingBrandRequestCard } from "@/lib/brand-requests-db";
 import type { ExploreEmailCard, ExploreFacets } from "@/lib/explore-db";
@@ -13,6 +13,7 @@ import { countryFlag, countryName } from "@/lib/country";
 import BrandBatchBar from "@/components/brand/BrandBatchBar";
 import { BrandCardBody } from "@/components/brand/BrandCardBody";
 import ExploreClient from "@/components/explore/ExploreClient";
+import { ShellGridSkeleton } from "@/components/skeletons/AppShellSkeleton";
 import styles from "@/components/brand/brands-explore.module.css";
 
 const SEARCH_DEBOUNCE_MS = 200;
@@ -34,19 +35,55 @@ const BRAND_SORT_LABEL: Record<BrandSortKey, string> = BRAND_SORT_OPTIONS.reduce
 
 type PopoverName = "markets" | "region" | "sort" | null;
 
+/**
+ * The Emails tab. Reads the streamed starting state with `use`, which
+ * suspends (showing the skeleton above) until the server has sent it.
+ */
+function FollowingEmails({
+  emailTab,
+  pageSize
+}: {
+  emailTab: Promise<FollowingEmailTab>;
+  pageSize: number;
+}) {
+  const data = use(emailTab);
+  return (
+    <ExploreClient
+      initialEmails={data.emails}
+      initialHasMore={data.hasMore}
+      pageSize={pageSize}
+      facets={data.facets}
+      initialSavedIds={data.savedIds}
+      initialCollections={data.collections}
+      searchEndpoint="/api/following/emails"
+    />
+  );
+}
+
+/** Server-rendered starting state of the follow-scoped email flow. */
+export type FollowingEmailTab = {
+  /** First page of emails from the followed brands, newest first. */
+  emails: ExploreEmailCard[];
+  hasMore: boolean;
+  /** Filter options, scoped to the followed brands. */
+  facets: ExploreFacets;
+  savedIds: string[];
+  /** For the cards' "Add to collection" popover. */
+  collections: CollectionSummary[];
+};
+
 type Props = {
   /** Every brand the user follows, most-recently-followed first. */
   brands: FollowedBrandCard[];
   /** Brands the user asked us to track that aren't live yet — rendered as
    *  "Requested" cards below the followed grid. */
   pendingRequests: PendingBrandRequestCard[];
-  /** SSR'd first page of the follow-scoped email flow. */
-  initialEmails: ExploreEmailCard[];
-  initialHasMore: boolean;
+  /**
+   * Everything the Emails tab opens with. A promise, because the server
+   * sends the brand grid first and streams this in behind it.
+   */
+  emailTab: Promise<FollowingEmailTab>;
   emailPageSize: number;
-  emailFacets: ExploreFacets;
-  initialSavedIds: string[];
-  initialCollections: CollectionSummary[];
   /** The user's saved comparisons, for the selection bar's "Add to…". */
   comparisons: CompetitorSetSummary[];
 };
@@ -54,12 +91,8 @@ type Props = {
 export default function FollowingClient({
   brands,
   pendingRequests,
-  initialEmails,
-  initialHasMore,
+  emailTab,
   emailPageSize,
-  emailFacets,
-  initialSavedIds,
-  initialCollections,
   comparisons
 }: Props) {
   const router = useRouter();
@@ -599,15 +632,12 @@ export default function FollowingClient({
           ) : null}
         </>
       ) : (
-        <ExploreClient
-          initialEmails={initialEmails}
-          initialHasMore={initialHasMore}
-          pageSize={emailPageSize}
-          facets={emailFacets}
-          initialSavedIds={initialSavedIds}
-          initialCollections={initialCollections}
-          searchEndpoint="/api/following/emails"
-        />
+        // Usually resolved long before the toggle is clicked; the
+        // skeleton only shows on a `?view=emails` link or a very quick
+        // click.
+        <Suspense fallback={<ShellGridSkeleton toolbar variant="email" />}>
+          <FollowingEmails emailTab={emailTab} pageSize={emailPageSize} />
+        </Suspense>
       )}
 
       {view === "brands" && pendingRequests.length > 0 ? (

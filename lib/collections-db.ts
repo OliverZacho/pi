@@ -728,18 +728,50 @@ export async function listCollectionsWithPreviews(
 
   const counts = new Map<string, number>();
   const previews = new Map<string, string[]>();
+  const building = new Set<string>();
+  const pending = new Set<string>();
 
-  if (manualRows.length > 0) {
-    const manualIds = manualRows.map((row) => row.id);
-    const { data: memberRows, error: memberError } = await supabase
-      .from("collection_emails")
-      .select("collection_id, email_id, added_at")
-      .in("collection_id", manualIds)
-      .order("added_at", { ascending: false });
+  // Three reads, side by side, however many collections there are: the
+  // manual memberships, the smart collections' build states, and their
+  // counts + newest matches. Smart collections used to ask two questions
+  // each, so a list of nine fanned out into 19 requests that queued on
+  // the database and took seconds.
+  const smartRows = ruleRows.filter(({ rules }) => rules.conditions.length > 0);
+  const admin = smartRows.length > 0 ? getSupabaseAdmin() : null;
 
-    if (memberError) throw memberError;
+  const [memberResult, buildResult, cardStats] = await Promise.all([
+    manualRows.length > 0
+      ? supabase
+          .from("collection_emails")
+          .select("collection_id, email_id, added_at")
+          .in(
+            "collection_id",
+            manualRows.map((row) => row.id)
+          )
+          .order("added_at", { ascending: false })
+      : null,
+    admin
+      ? admin
+          .from("collection_match_builds")
+          .select("collection_id, match_key, status, updated_at")
+          .in(
+            "collection_id",
+            smartRows.map(({ row }) => row.id)
+          )
+      : null,
+    // Counts are an extra on the card: if they fail the grid still lists
+    // every collection.
+    admin
+      ? loadCardStats(admin, smartRows).catch((err) => {
+          console.warn("Failed to load smart collection card stats", { err });
+          return new Map<string, CollectionCardStats>();
+        })
+      : new Map<string, CollectionCardStats>()
+  ]);
 
-    for (const row of memberRows ?? []) {
+  if (memberResult) {
+    if (memberResult.error) throw memberResult.error;
+    for (const row of memberResult.data ?? []) {
       counts.set(row.collection_id, (counts.get(row.collection_id) ?? 0) + 1);
       const bucket = previews.get(row.collection_id) ?? [];
       if (bucket.length < PREVIEW_EMAIL_COUNT) {
@@ -754,53 +786,34 @@ export async function listCollectionsWithPreviews(
   // build: one page view must not set off work for every old collection
   // in the list. Opening a collection does that; until then a collection
   // without matches for its current rules shows as not checked yet.
-  const building = new Set<string>();
-  const pending = new Set<string>();
-  if (ruleRows.length > 0) {
-    const admin = getSupabaseAdmin();
-    const { data: buildRows, error: buildError } = await admin
-      .from("collection_match_builds")
-      .select("collection_id, match_key, status, updated_at")
-      .in(
-        "collection_id",
-        ruleRows.map(({ row }) => row.id)
-      );
-    if (buildError) throw buildError;
+  if (buildResult) {
+    if (buildResult.error) throw buildResult.error;
     const builds = new Map(
-      (buildRows ?? []).map((build) => [build.collection_id, build])
+      (buildResult.data ?? []).map((build) => [build.collection_id, build])
     );
 
-    await Promise.all(
-      ruleRows.map(async ({ row, rules }) => {
-        if (rules.conditions.length === 0) return;
-        const build = builds.get(row.id);
-        if (!build || build.match_key !== ruleMatchKey(rules)) {
-          pending.add(row.id);
-          return;
+    for (const { row, rules } of smartRows) {
+      const build = builds.get(row.id);
+      if (!build || build.match_key !== ruleMatchKey(rules)) {
+        pending.add(row.id);
+        continue;
+      }
+      if (build.status === "building") {
+        // Someone opened it and its build is running; nudge it if stalled.
+        if (Date.now() - new Date(build.updated_at).getTime() > STALLED_BUILD_MS) {
+          scheduleMatchBuild(row.id);
         }
-        if (build.status === "building") {
-          // Someone opened it and its build is running; nudge it if stalled.
-          if (Date.now() - new Date(build.updated_at).getTime() > STALLED_BUILD_MS) {
-            scheduleMatchBuild(row.id);
-          }
-          building.add(row.id);
-          return;
-        }
-        try {
-          const [ids, totals] = await Promise.all([
-            loadMatchedEmailIds(admin, row.id, rules, PREVIEW_EMAIL_COUNT),
-            loadMatchTotals(admin, row.id, rules)
-          ]);
-          counts.set(row.id, totals.emails);
-          previews.set(row.id, ids);
-        } catch (err) {
-          console.warn("Failed to load rule-based collection for preview", {
-            collectionId: row.id,
-            err
-          });
-        }
-      })
-    );
+        building.add(row.id);
+        continue;
+      }
+      // Stored matches are only shown for a finished build of the current
+      // rules; anything else stays "not checked yet" / "building" above.
+      const stats = cardStats.get(row.id);
+      if (stats) {
+        counts.set(row.id, stats.emails);
+        previews.set(row.id, stats.previewEmailIds);
+      }
+    }
   }
 
   return rows.map((row) => ({
@@ -2018,27 +2031,32 @@ async function loadMatchedEmails(
   return embeddedRowsToCards(data ?? []);
 }
 
-/** Newest stored match ids, for the grid's preview mosaic. */
-async function loadMatchedEmailIds(
-  admin: SupabaseClient<Database>,
-  collectionId: string,
-  rules: CollectionRules,
-  limit: number
-): Promise<string[]> {
-  const bounds = ruleReceivedBounds(rules);
-  let query = admin
-    .from("collection_matches")
-    .select("email_id")
-    .eq("collection_id", collectionId);
-  if (bounds.gte) query = query.gte("received_at", bounds.gte);
-  if (bounds.lt) query = query.lt("received_at", bounds.lt);
-  if (bounds.lte) query = query.lte("received_at", bounds.lte);
+type CollectionCardStats = { emails: number; previewEmailIds: string[] };
 
-  const { data, error } = await query
-    .order("received_at", { ascending: false })
-    .limit(limit);
+/**
+ * Exact email count and newest stored match ids (the preview mosaic) for
+ * every smart collection on the grid, in one call. Reads the stored
+ * matches only, never the emails table, so it stays quick however many
+ * collections or matches there are.
+ */
+async function loadCardStats(
+  admin: SupabaseClient<Database>,
+  smartRows: { row: { id: string }; rules: CollectionRules }[]
+): Promise<Map<string, CollectionCardStats>> {
+  const { data, error } = await admin.rpc("collection_card_stats", {
+    p_collections: smartRows.map(({ row, rules }) => ({
+      id: row.id,
+      ...ruleReceivedBounds(rules)
+    })),
+    p_preview: PREVIEW_EMAIL_COUNT
+  });
   if (error) throw error;
-  return (data ?? []).map((row) => row.email_id);
+  return new Map(
+    (data ?? []).map((row) => [
+      row.collection_id,
+      { emails: row.emails, previewEmailIds: row.preview_ids }
+    ])
+  );
 }
 
 export type CollectionMatchTotals = { emails: number; brands: number };
