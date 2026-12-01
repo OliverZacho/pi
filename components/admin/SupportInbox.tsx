@@ -105,6 +105,14 @@ export default function SupportInbox() {
   const [sending, setSending] = useState(false);
   const [replyError, setReplyError] = useState("");
 
+  const [composing, setComposing] = useState(false);
+  const [composeTo, setComposeTo] = useState("");
+  const [composeSubject, setComposeSubject] = useState("");
+  const [composeText, setComposeText] = useState("");
+  const [composeSending, setComposeSending] = useState(false);
+  const [composeError, setComposeError] = useState("");
+  const [composeSent, setComposeSent] = useState("");
+
   const loadList = useCallback(async (active: StatusFilter) => {
     try {
       setListLoading(true);
@@ -137,6 +145,7 @@ export default function SupportInbox() {
   }, [filter, loadList]);
 
   const openEmail = useCallback(async (id: string) => {
+    setComposing(false);
     setSelectedId(id);
     setDetail(null);
     setReplies([]);
@@ -239,6 +248,46 @@ export default function SupportInbox() {
     }
   }, [detail, replyText, filter, loadList]);
 
+  const startCompose = useCallback(() => {
+    setComposing(true);
+    setSelectedId(null);
+    setDetail(null);
+    setComposeError("");
+    setComposeSent("");
+  }, []);
+
+  const sendCompose = useCallback(async () => {
+    const to = composeTo.trim();
+    const subject = composeSubject.trim();
+    const message = composeText.trim();
+    if (!to || !subject || !message) {
+      return;
+    }
+    setComposeSending(true);
+    setComposeError("");
+    setComposeSent("");
+    try {
+      const response = await fetch("/api/admin/support/compose", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to, subject, message })
+      });
+      const data = (await response.json()) as { id?: string; error?: string };
+      if (!response.ok) {
+        setComposeError(data.error ?? "Failed to send email.");
+        return;
+      }
+      setComposeSent(`Sent to ${to}.`);
+      setComposeTo("");
+      setComposeSubject("");
+      setComposeText("");
+    } catch {
+      setComposeError("Failed to send email.");
+    } finally {
+      setComposeSending(false);
+    }
+  }, [composeTo, composeSubject, composeText]);
+
   return (
     <section className="card support-card">
       <div className="support-modes" role="tablist" aria-label="Support channel">
@@ -284,13 +333,18 @@ export default function SupportInbox() {
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          className="support-refresh"
-          onClick={() => void loadList(filter)}
-        >
-          Refresh
-        </button>
+        <div className="support-toolbar-actions">
+          <button
+            type="button"
+            className="support-refresh"
+            onClick={() => void loadList(filter)}
+          >
+            Refresh
+          </button>
+          <button type="button" className="support-send" onClick={startCompose}>
+            New email
+          </button>
+        </div>
       </div>
 
       <div className="support-layout">
@@ -343,7 +397,59 @@ export default function SupportInbox() {
         </div>
 
         <div className="support-detail">
-          {detailLoading ? (
+          {composing ? (
+            <div className="support-compose">
+              <header className="support-compose-head">
+                <h3>New email</h3>
+                <button
+                  type="button"
+                  className="support-action"
+                  onClick={() => setComposing(false)}
+                >
+                  Close
+                </button>
+              </header>
+              <label htmlFor="support-compose-to">To</label>
+              <input
+                id="support-compose-to"
+                type="email"
+                value={composeTo}
+                onChange={(event) => setComposeTo(event.target.value)}
+                placeholder="name@example.com"
+              />
+              <label htmlFor="support-compose-subject">Subject</label>
+              <input
+                id="support-compose-subject"
+                type="text"
+                value={composeSubject}
+                onChange={(event) => setComposeSubject(event.target.value)}
+              />
+              <label htmlFor="support-compose-text">Message</label>
+              <textarea
+                id="support-compose-text"
+                value={composeText}
+                onChange={(event) => setComposeText(event.target.value)}
+                rows={10}
+              />
+              {composeError ? <p className="support-error">{composeError}</p> : null}
+              {composeSent ? <p className="support-compose-sent">{composeSent}</p> : null}
+              <div className="support-reply-actions">
+                <button
+                  type="button"
+                  className="support-send"
+                  onClick={() => void sendCompose()}
+                  disabled={
+                    composeSending ||
+                    !composeTo.trim() ||
+                    !composeSubject.trim() ||
+                    !composeText.trim()
+                  }
+                >
+                  {composeSending ? "Sending…" : "Send from support@pirol.app"}
+                </button>
+              </div>
+            </div>
+          ) : detailLoading ? (
             <p className="support-empty">Loading message…</p>
           ) : detailError ? (
             <p className="support-empty support-error">{detailError}</p>
