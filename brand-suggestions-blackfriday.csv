@@ -1,0 +1,65 @@
+brand,domain,region,category,priority,note
+ASOS,asos.com,UK,fashion,High,Massive Black Friday event; multi-week sitewide discounting
+AllSaints,allsaints.com,UK,fashion,Medium,Runs one of the earliest and longest BF fashion promotions
+Reiss,reiss.com,UK,fashion,Medium,Premium high street; notable BF discounting
+Ted Baker,tedbaker.com,UK,fashion,Low,Heavy BF promotional email
+River Island,riverisland.com,UK,fashion,Low,High-volume BF promo cadence
+Superdry,superdry.com,UK,fashion,Low,Aggressive BF sitewide discounting
+Coach,coach.com,US,fashion,High,Strong BF and Cyber week campaigns
+Michael Kors,michaelkors.com,US,fashion,Medium,Deep BF discounting; heavy email
+Levi's,levi.com,US,fashion,High,Major BF sitewide event
+Abercrombie & Fitch,abercrombie.com,US,fashion,High,Resurgent brand with intense BF promo program
+J.Crew,jcrew.com,US,fashion,Medium,Classic BF percentage-off email cadence
+Madewell,madewell.com,US,fashion,Medium,Strong BF and Cyber Monday email
+Mango,mango.com,ES,fashion,Medium,High-volume BF sitewide discounting
+Massimo Dutti,massimodutti.com,ES,fashion,Medium,Inditex BF campaigns; sibling to tracked Zara Home
+Away,awaytravel.com,US,fashion,Medium,Rare-sale brand; BF is its biggest discount moment
+Antler,antler.co.uk,UK,fashion,Low,Luggage brand with strong BF discounting
+Sephora,sephora.com,FR,beauty & skincare,High,Flagship BF/Cyber beauty event; huge email volume
+Ulta,ulta.com,US,beauty & skincare,High,Major US beauty BF program; daily deal drops
+Space NK,spacenk.com,UK,beauty & skincare,Medium,Premium beauty BF event
+Cult Beauty,cultbeauty.com,UK,beauty & skincare,Medium,Heavy BF beauty discounting
+Lookfantastic,lookfantastic.com,UK,beauty & skincare,Medium,Very high BF email volume; daily deals
+Beauty Bay,beautybay.com,UK,beauty & skincare,Medium,Gen-Z beauty; intense BF cadence
+Molton Brown,moltonbrown.com,UK,beauty & skincare,Medium,Gifting-led brand; strong BF and festive email
+Elemis,elemis.com,UK,beauty & skincare,Medium,Strong BF skincare promotions
+Sol de Janeiro,soldejaneiro.com,US,beauty & skincare,High,Viral body care; big BF moment
+Jo Malone,jomalone.com,UK,beauty & skincare,Medium,Luxury fragrance; festive/BF gifting email
+Anker,anker.com,US,electronics,Medium,Consumer tech; aggressive BF discounting
+Withings,withings.com,FR,electronics,Medium,French connected health devices; BF discounting
+GoPro,gopro.com,US,electronics,Medium,Action cameras; strong BF bundle offers
+JBL,jbl.com,US,electronics,Medium,Audio; high-volume BF promotions
+Philips,philips.com,NL,electronics,Medium,Consumer electronics; broad BF campaigns
+Wayfair,wayfair.com,US,home & living,High,Home retail; one of the biggest BF email programs
+West Elm,westelm.com,US,home & living,Medium,Design-led home; strong BF discounting
+Crate & Barrel,crateandbarrel.com,US,home & living,Medium,Home retail BF campaigns
+Casper,casper.com,US,home & living,High,Mattress D2C; BF is a core sales moment
+Emma,emma-sleep.com,DE,home & living,High,European mattress leader; very aggressive BF discounting
+Simba,simbasleep.com,UK,home & living,Medium,UK mattress D2C; heavy BF program
+Saatva,saatva.com,US,home & living,Medium,Premium mattress D2C; BF discounting
+The White Company,thewhitecompany.com,UK,home & living,Medium,Home and gifting; strong BF/festive email
+La Redoute,laredoute.com,FR,home & living,Medium,French home and fashion; big BF event
+Purple,purple.com,US,home & living,Medium,Mattress D2C; BF-centric promotions
+Under Armour,underarmour.com,US,sport & active,High,Sportswear; deep BF sitewide discounting
+Sweaty Betty,sweatybetty.com,UK,sport & active,Medium,Women's activewear; strong BF event
+Decathlon,decathlon.com,FR,sport & active,High,Sports retail giant; broad BF campaigns
+JD Sports,jdsports.co.uk,UK,sport & active,High,Sportswear retailer; heavy BF drops
+Columbia,columbia.com,US,sport & active,Medium,Outdoor apparel; strong BF discounting
+Foot Locker,footlocker.com,US,sport & active,High,Sneaker retailer; major BF event
+Castore,castore.com,UK,sport & active,Medium,Premium sportswear; growing BF program
+Reebok,reebok.com,US,sport & active,Medium,Sportswear; heavy BF discounting
+Swarovski,swarovski.com,AT,jewelry,High,Crystal jewellery; major BF and festive campaigns
+Missoma,missoma.com,UK,jewelry,Medium,Demi-fine jewellery D2C; strong BF event
+Astrid & Miyu,astridandmiyu.com,UK,jewelry,Medium,UK jewellery D2C; strong BF discounting
+MVMT,mvmt.com,US,watches,Medium,D2C watches built on heavy promotional discounting
+Fossil,fossil.com,US,watches,Medium,Watches and accessories; major BF event
+Cluse,cluse.com,NL,watches,Medium,Dutch D2C watches; strong BF promotions
+Selfridges,selfridges.com,UK,retail,Medium,Department store; notable BF and festive email
+John Lewis,johnlewis.com,UK,retail,Medium,Department store; distinctive BF and Christmas campaigns
+Currys,currys.co.uk,UK,retail,High,UK electronics retailer; BF is its biggest event
+Nordstrom,nordstrom.com,US,retail,Medium,Department store; strong BF/Cyber email
+Best Buy,bestbuy.com,US,retail,High,US electronics retailer; flagship BF program
+About You,aboutyou.com,DE,retail,High,German fashion platform; very high BF email volume
+Fnac,fnac.com,FR,retail,High,French electronics and culture retailer; major BF event
+Very,very.co.uk,UK,retail,Medium,UK online retailer; heavy BF discounting
+Nespresso,nespresso.com,CH,food & beverages,Medium,Coffee machines and capsules; strong BF machine offers

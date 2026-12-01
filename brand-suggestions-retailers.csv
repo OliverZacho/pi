@@ -1,0 +1,60 @@
+brand,domain,region,category,priority,note
+Harrods,harrods.com,UK,retail,High,Iconic London luxury department store; strong festive email
+Fortnum & Mason,fortnumandmason.com,UK,retail,Medium,Heritage London department store; gifting-led email
+Harvey Nichols,harveynichols.com,UK,retail,Medium,UK luxury department store
+Marks & Spencer,marksandspencer.com,UK,retail,High,Major UK department store; very high email volume
+Le Bon Marche,lebonmarche.com,FR,retail,Medium,Paris luxury department store (LVMH)
+Galeries Lafayette,galerieslafayette.com,FR,retail,High,Flagship French department store; high email volume
+Printemps,printemps.com,FR,retail,Medium,Paris department store
+El Corte Ingles,elcorteingles.es,ES,retail,High,Spain's largest department store; huge email program
+KaDeWe,kadewe.de,DE,retail,Medium,Berlin luxury department store
+Breuninger,breuninger.com,DE,retail,Medium,German premium department store; strong online
+Rinascente,rinascente.it,IT,retail,Medium,Italian luxury department store
+De Bijenkorf,debijenkorf.nl,NL,retail,Medium,Leading Dutch department store
+Ahlens,ahlens.se,SE,retail,Medium,Swedish department store chain
+Stockmann,stockmann.com,FI,retail,Medium,Finnish department store; high email volume
+Globus,globus.ch,CH,retail,Low,Swiss department store
+Next,next.co.uk,UK,retail,High,Major UK fashion and home retailer; very high email volume
+Farfetch,farfetch.com,UK,retail,High,Global luxury fashion marketplace; strong email
+Mytheresa,mytheresa.com,DE,retail,High,German luxury fashion e-tailer; strong editorial email
+Net-a-Porter,net-a-porter.com,UK,retail,Medium,Luxury fashion marketplace
+Yoox,yoox.com,IT,retail,Medium,Italian off-price luxury marketplace
+Bol.com,bol.com,NL,retail,High,Leading Dutch/Belgian marketplace; high email volume
+Cdiscount,cdiscount.com,FR,retail,Medium,Major French general marketplace
+Allegro,allegro.pl,PL,retail,High,Poland's dominant marketplace; huge email volume
+Vinted,vinted.com,LT,retail,High,Europe's biggest resale marketplace; high email volume
+Zavvi,zavvi.com,UK,retail,Low,UK entertainment and pop-culture retailer
+Macy's,macys.com,US,retail,High,Major US department store; very high email volume
+Bloomingdale's,bloomingdales.com,US,retail,Medium,US upscale department store
+Saks Fifth Avenue,saksfifthavenue.com,US,retail,Medium,US luxury department store
+Neiman Marcus,neimanmarcus.com,US,retail,Medium,US luxury department store
+Kohl's,kohls.com,US,retail,Medium,US mid-market department store; heavy promo email
+Target,target.com,US,retail,High,Major US general retailer; huge email program
+Hudson's Bay,thebay.com,CA,retail,Medium,Canadian department store
+Holt Renfrew,holtrenfrew.com,CA,retail,Medium,Canadian luxury department store
+Simons,simons.ca,CA,retail,Medium,Canadian fashion and home department store
+Bergdorf Goodman,bergdorfgoodman.com,US,retail,Low,New York luxury department store
+MediaMarkt,mediamarkt.de,DE,retail,High,Europe's largest electronics retailer; huge email volume
+Saturn,saturn.de,DE,retail,Medium,German electronics retail chain (MediaMarktSaturn)
+Elgiganten,elgiganten.se,SE,retail,High,Leading Nordic electronics retailer
+Elkjop,elkjop.no,NO,retail,High,Leading Norwegian electronics retailer
+NetOnNet,netonnet.se,SE,retail,Medium,Swedish online electronics retailer
+Komplett,komplett.no,NO,retail,Medium,Nordic electronics and PC retailer
+Webhallen,webhallen.com,SE,retail,Low,Swedish gaming and electronics retailer
+Coolblue,coolblue.nl,NL,retail,High,Dutch electronics retailer; famous service and email
+Boulanger,boulanger.com,FR,retail,Medium,French electronics and appliance retailer
+Darty,darty.com,FR,retail,Medium,French electronics retailer (Fnac Darty)
+AO.com,ao.com,UK,retail,Medium,UK appliances and electronics online retailer
+Argos,argos.co.uk,UK,retail,High,UK general and electronics catalogue retailer; high email volume
+Richer Sounds,richersounds.com,UK,retail,Low,UK hi-fi and home cinema specialist
+Unieuro,unieuro.it,IT,retail,Medium,Italian electronics retail chain
+Back Market,backmarket.com,FR,retail,High,French refurbished electronics marketplace; strong D2C and email
+Thomann,thomann.de,DE,retail,High,Europe's largest music gear retailer; strong email
+B&H Photo,bhphotovideo.com,US,retail,High,Major US photo and electronics retailer; strong email
+Adorama,adorama.com,US,retail,Medium,US photo and electronics retailer
+Newegg,newegg.com,US,retail,High,US PC and electronics retailer; heavy promo email
+Micro Center,microcenter.com,US,retail,Medium,US computer and electronics retailer
+Crutchfield,crutchfield.com,US,retail,Medium,US AV and electronics retailer; strong email
+Abt,abt.com,US,retail,Low,US family-owned electronics and appliance retailer
+Sweetwater,sweetwater.com,US,retail,High,US music gear retailer; legendary email and service
+Canada Computers,canadacomputers.com,CA,retail,Low,Canadian PC and electronics retailer

@@ -521,19 +521,26 @@ export type Database = {
       }
       collection_matches: {
         Row: {
+          canonical_id: string
           collection_id: string
+          company_id: string | null
           email_created_at: string
           email_id: string
           received_at: string
         }
         Insert: {
+          // Filled by the collection_matches_fill_email_facts trigger.
+          canonical_id?: string
           collection_id: string
+          company_id?: string | null
           email_created_at: string
           email_id: string
           received_at: string
         }
         Update: {
+          canonical_id?: string
           collection_id?: string
+          company_id?: string | null
           email_created_at?: string
           email_id?: string
           received_at?: string
@@ -1641,6 +1648,15 @@ export type Database = {
         Returns: {
           emails: number
           rechecks: number
+        }[]
+      }
+      collection_card_stats: {
+        Args: { p_collections: Json; p_preview?: number }
+        Returns: {
+          brands: number
+          collection_id: string
+          emails: number
+          preview_ids: string[]
         }[]
       }
       collection_match_maintenance: { Args: never; Returns: undefined }

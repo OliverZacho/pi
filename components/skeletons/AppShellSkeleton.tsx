@@ -76,14 +76,45 @@ export default function AppShellSkeleton({
   title,
   subtitle,
   subtitleBar = false,
+  viewToggle = false,
+  ...grid
+}: Props) {
+  return (
+    <main className={styles.main}>
+      <header className={styles.heading}>
+        <h1>{title}</h1>
+        {subtitle ? <p>{subtitle}</p> : null}
+        {!subtitle && subtitleBar ? (
+          <div className={styles.subtitleBar} aria-hidden />
+        ) : null}
+      </header>
+
+      {viewToggle ? <div className={styles.viewToggle} aria-hidden /> : null}
+
+      <ShellGridSkeleton {...grid} />
+    </main>
+  );
+}
+
+type GridProps = Pick<
+  Props,
+  "cards" | "toolbar" | "resultCount" | "section" | "newTile" | "variant"
+>;
+
+/**
+ * The part of the skeleton below the heading: toolbar, count line and the
+ * grid of shimmer cards. Exported on its own for a page that is already
+ * on screen and is only waiting on one of its views (the Emails tab on
+ * /following streams in after the brand grid).
+ */
+export function ShellGridSkeleton({
   cards = 8,
   toolbar = false,
-  viewToggle = false,
   resultCount = false,
   section,
   newTile = false,
   variant = "preview"
-}: Props) {
+}: GridProps) {
   const toolbarOpts: ToolbarOptions | null = toolbar
     ? { chips: 5, sort: true, ...(toolbar === true ? {} : toolbar) }
     : null;
@@ -105,17 +136,7 @@ export default function AppShellSkeleton({
   );
 
   return (
-    <main className={styles.main}>
-      <header className={styles.heading}>
-        <h1>{title}</h1>
-        {subtitle ? <p>{subtitle}</p> : null}
-        {!subtitle && subtitleBar ? (
-          <div className={styles.subtitleBar} aria-hidden />
-        ) : null}
-      </header>
-
-      {viewToggle ? <div className={styles.viewToggle} aria-hidden /> : null}
-
+    <>
       {toolbarOpts ? (
         <div className={styles.toolbar} aria-hidden>
           <div className={styles.searchPill} />
@@ -191,6 +212,6 @@ export default function AppShellSkeleton({
           )
         )}
       </div>
-    </main>
+    </>
   );
 }

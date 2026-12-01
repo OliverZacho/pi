@@ -4341,6 +4341,52 @@ button.raw-source-link:hover {
   cursor: pointer;
 }
 
+.support-toolbar-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.support-compose {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.support-compose-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.25rem;
+}
+
+.support-compose-head h3 {
+  margin: 0;
+}
+
+.support-compose label {
+  font-size: 0.82rem;
+  color: #475569;
+}
+
+.support-compose input,
+.support-compose textarea {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.6rem 0.7rem;
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+.support-compose textarea {
+  resize: vertical;
+}
+
+.support-compose-sent {
+  color: #086e4b;
+  font-size: 0.85rem;
+}
+
 .support-layout {
   display: grid;
   grid-template-columns: minmax(280px, 360px) 1fr;
