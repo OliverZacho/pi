@@ -20,7 +20,10 @@ import {
   listYourBrandPreviewBrands,
   type YourBrandMatch
 } from "@/lib/your-brand-db";
-import { buildYourBrandInsights } from "@/lib/your-brand-insights";
+import {
+  buildYourBrandChecks,
+  buildYourBrandInsights
+} from "@/lib/your-brand-insights";
 import LockedFeature from "@/components/access/LockedFeature";
 import AdminBrandPicker from "@/components/your-brand/AdminBrandPicker";
 import RequestBrandButton from "@/components/your-brand/RequestBrandButton";
@@ -201,7 +204,7 @@ export default async function YourBrandPage({ searchParams }: PageProps) {
     }
   }
 
-  const insights = buildYourBrandInsights({
+  const checks = buildYourBrandChecks({
     own,
     peers,
     deliverability,
@@ -216,8 +219,8 @@ export default async function YourBrandPage({ searchParams }: PageProps) {
           <h1>Your brand</h1>
           <p>
             A running check of your own email program, built from the
-            emails we capture from {match.name}. Each card is something the
-            data says you could change, with the numbers behind it.
+            emails we capture from {match.name}. Every check we run is
+            listed, with the ones worth changing first.
           </p>
           <div className={styles.brandLine}>
             <span className={styles.brandChip}>{match.name}</span>
@@ -231,7 +234,7 @@ export default async function YourBrandPage({ searchParams }: PageProps) {
       </header>
 
       <YourBrandDashboard
-        insights={insights}
+        checks={checks}
         initialDismissed={prefs.dismissed}
         comparisonOptions={comparisonSets.map((set) => ({
           id: set.id,
