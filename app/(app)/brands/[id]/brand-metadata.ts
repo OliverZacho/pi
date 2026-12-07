@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { getBrandNarrative } from "@/lib/brand-claim-facts";
 import { getBrandPageData, getBrandSummary } from "@/lib/brand-db";
-import { canonicalUrl } from "@/lib/page-metadata";
+import { canonicalUrl, socialCard } from "@/lib/page-metadata";
 import { MIN_INDEXABLE_EMAILS, proseDescription } from "@/lib/brand-summary";
 import { resolveHandle } from "./resolve-handle";
 
@@ -129,19 +129,7 @@ export async function brandPageMetadata(
     title,
     description,
     alternates: { canonical },
-    // Full card rather than the bare url+title this used to ship: Next
-    // replaces the root layout's openGraph wholesale when a page sets its own,
-    // so every field has to be repeated here. See lib/page-metadata.ts for why
-    // there's no og:image.
-    openGraph: {
-      type: "website",
-      url: canonical,
-      siteName: "Pirol",
-      locale: "en",
-      title,
-      description
-    },
-    twitter: { card: "summary", title, description },
+    ...socialCard({ title, description, url: canonical }),
     robots: indexable ? undefined : { index: false, follow: true }
   };
 }
