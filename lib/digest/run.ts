@@ -5,7 +5,7 @@ import type { DigestCadence } from "@/lib/notification-prefs";
 import {
   resolveAudience,
   NOTIFICATION_FROM,
-  CADENCE_MS,
+  clampWindowStart,
   type NotificationContext,
   type SupabaseAdmin
 } from "@/lib/notifications/shared";
@@ -60,16 +60,9 @@ async function windowStartFor(
     .limit(1)
     .maybeSingle();
 
-  if (data?.sent_at) {
-    const lastMs = Date.parse(data.sent_at);
-    if (!Number.isNaN(lastMs)) {
-      return { start: new Date(lastMs), lastSentMs: lastMs };
-    }
-  }
-  return {
-    start: new Date(now.getTime() - CADENCE_MS[cadence]),
-    lastSentMs: null
-  };
+  const parsed = data?.sent_at ? Date.parse(data.sent_at) : NaN;
+  const lastSentMs = Number.isNaN(parsed) ? null : parsed;
+  return { start: clampWindowStart(lastSentMs, cadence, now), lastSentMs };
 }
 
 export async function runDigest(

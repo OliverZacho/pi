@@ -9,7 +9,7 @@ import {
 import {
   resolveAudience,
   NOTIFICATION_FROM,
-  CADENCE_MS,
+  clampWindowStart,
   type NotificationContext,
   type SupabaseAdmin
 } from "./shared";
@@ -61,11 +61,8 @@ async function windowStartFor(
     .order("sent_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (data?.sent_at) {
-    const ms = Date.parse(data.sent_at);
-    if (!Number.isNaN(ms)) return new Date(ms);
-  }
-  return new Date(now.getTime() - CADENCE_MS[cadence]);
+  const parsed = data?.sent_at ? Date.parse(data.sent_at) : NaN;
+  return clampWindowStart(Number.isNaN(parsed) ? null : parsed, cadence, now);
 }
 
 async function sampleEmails(

@@ -41,6 +41,23 @@ export const CADENCE_MS: Record<DigestCadence, number> = {
   monthly: 30 * 86_400_000
 };
 
+/**
+ * Start of a user's send window: their last send of this type and
+ * cadence, but never further back than one cadence period plus half
+ * again. The slack covers a run that started late. The cap stops a long
+ * gap (a stalled cron, a paused subscription, a user switching cadence)
+ * from turning the next email into a months-long backlog.
+ */
+export function clampWindowStart(
+  lastSentMs: number | null,
+  cadence: DigestCadence,
+  now: Date
+): Date {
+  const earliest = now.getTime() - CADENCE_MS[cadence] * 1.5;
+  if (lastSentMs === null) return new Date(now.getTime() - CADENCE_MS[cadence]);
+  return new Date(Math.max(lastSentMs, earliest));
+}
+
 /** Entitled = active/trialing subscription (not lapsed) OR admin. */
 export async function entitledUserIds(admin: SupabaseAdmin): Promise<Set<string>> {
   const nowIso = new Date().toISOString();
