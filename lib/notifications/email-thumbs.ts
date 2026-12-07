@@ -57,6 +57,9 @@ const MAX_PROBES_PER_EMAIL = 3;
 /** Bytes fetched per probe — plenty for every dimension header we parse. */
 const PROBE_BYTES = 64 * 1024;
 
+/** Give up on a probe after this long; the candidate then passes unmeasured. */
+const PROBE_TIMEOUT_MS = 4_000;
+
 /**
  * Preview candidates for one email, best first, over `image_urls` (which
  * preserves the order the assets appear in the email body):
@@ -264,11 +267,25 @@ export function passesDensity(
  */
 const probeVerdicts = new Map<string, boolean>();
 
-/** Fetch up to {@link PROBE_BYTES} of an asset without trusting Range. */
+/**
+ * Fetch up to {@link PROBE_BYTES} of an asset without trusting Range.
+ *
+ * Stops the download by aborting, never by awaiting `reader.cancel()`.
+ * Under Next's patched fetch the body can be one side of a `tee()`, and
+ * cancelling one side of a tee only settles once the other side is
+ * cancelled too, so the await never returned. Every notification cron run
+ * that reached a preview hung until Vercel's 300 s timeout (July to
+ * December 2026). The signal also opts the request out of Next's GET
+ * dedupe, and the timer bounds a stalled CDN.
+ */
 async function fetchLeadingBytes(url: string): Promise<Uint8Array | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
   try {
     const res = await fetch(url, {
-      headers: { Range: `bytes=0-${PROBE_BYTES - 1}` }
+      headers: { Range: `bytes=0-${PROBE_BYTES - 1}` },
+      cache: "no-store",
+      signal: controller.signal
     });
     if (!res.ok || !res.body) return null;
     const reader = res.body.getReader();
@@ -280,7 +297,7 @@ async function fetchLeadingBytes(url: string): Promise<Uint8Array | null> {
       chunks.push(value);
       total += value.byteLength;
     }
-    await reader.cancel().catch(() => undefined);
+    controller.abort();
     const out = new Uint8Array(Math.min(total, PROBE_BYTES));
     let offset = 0;
     for (const chunk of chunks) {
@@ -292,6 +309,8 @@ async function fetchLeadingBytes(url: string): Promise<Uint8Array | null> {
     return out;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
