@@ -6,6 +6,7 @@ import {
   ingestSupportEmail,
   type ResendInboundEvent
 } from "./support-inbox";
+import { getInboundEmail } from "./resend-inbound";
 
 /**
  * Founder inbox forwarding.
@@ -67,7 +68,8 @@ export async function forwardFounderEmail(
     return ingestSupportEmail(resend, event);
   }
 
-  const { data: full, error: fetchError } = await resend.emails.receiving.get(
+  const { data: full, error: fetchError } = await getInboundEmail(
+    resend,
     event.data.email_id
   );
 

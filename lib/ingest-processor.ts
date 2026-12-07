@@ -11,7 +11,13 @@ import { classifyPaletteBuckets } from "./color-buckets";
 import { buildImageStats } from "./image-stats";
 import { recomputeCompanyMarket } from "./market-detect";
 import { getResend } from "./resend";
-import { mirrorRemoteImages, uploadEmailHtml, type MirroredImage } from "./storage";
+import { getInboundEmail } from "./resend-inbound";
+import {
+  MIRROR_BUDGET_EXCEEDED,
+  mirrorRemoteImages,
+  uploadEmailHtml,
+  type MirroredImage
+} from "./storage";
 import { getSupabaseAdmin } from "./supabase-admin";
 import { forwardFounderEmail, isFounderRecipient } from "./founder-inbox";
 import {
@@ -54,6 +60,14 @@ type WebhookEventRow = {
 
 const PROCESSOR_BATCH_SIZE = 5;
 
+/**
+ * Time budget for mirroring one email's images. Leaves room in the 300s
+ * function limit for the rest of the pipeline (classify 15s, vision 25s,
+ * store, logo) even for an event started late in the batch; images not
+ * reached are recorded as mirror failures for the backfill to retry.
+ */
+const MIRROR_BUDGET_MS = 75_000;
+
 export type ProcessEventOutcome = {
   eventId: string;
   status: "processed" | "failed" | "skipped";
@@ -70,8 +84,18 @@ export type ProcessBatchResult = {
   outcomes: ProcessEventOutcome[];
 };
 
+/**
+ * Claims up to `limit` events and runs them one after another.
+ *
+ * `startBy` (epoch ms) is the last moment a claimed event may be started.
+ * Events still waiting when it passes are handed back to the queue
+ * unattempted instead of being started and then killed by the function
+ * timeout, which used to leave them stuck in `processing` and burn one of
+ * their three attempts.
+ */
 export async function processNextBatch(
-  limit: number = PROCESSOR_BATCH_SIZE
+  limit: number = PROCESSOR_BATCH_SIZE,
+  options: { startBy?: number } = {}
 ): Promise<ProcessBatchResult> {
   const supabaseAdmin = getSupabaseAdmin();
 
@@ -86,6 +110,15 @@ export async function processNextBatch(
   const rows = (data ?? []) as WebhookEventRow[];
   const outcomes: ProcessEventOutcome[] = [];
   for (const row of rows) {
+    if (options.startBy !== undefined && Date.now() > options.startBy) {
+      await releaseClaimedEvent(row);
+      outcomes.push({
+        eventId: row.id,
+        status: "skipped",
+        error: "released: batch out of time"
+      });
+      continue;
+    }
     outcomes.push(await runClaimedEvent(row));
   }
 
@@ -281,7 +314,7 @@ async function ingestEmailReceivedEvent(
 ): Promise<{ id: string; deduplicated: boolean }> {
   const { data: full, error: fetchError } = await runStage(
     "fetch_resend_email",
-    () => resend.emails.receiving.get(event.data.email_id)
+    () => getInboundEmail(resend, event.data.email_id)
   );
 
   if (fetchError || !full) {
@@ -324,8 +357,20 @@ async function ingestEmailReceivedEvent(
     uploadEmailHtml(full.id, html)
   );
   const mirror = await runStage("mirror_images", () =>
-    mirrorRemoteImages(remoteImageUrls)
+    mirrorRemoteImages(remoteImageUrls, { budgetMs: MIRROR_BUDGET_MS })
   );
+  const skippedForTime = mirror.failedUrls.filter(
+    (failure) => failure.reason === MIRROR_BUDGET_EXCEEDED
+  ).length;
+  if (skippedForTime > 0) {
+    console.warn("Image mirroring ran out of time; remaining images skipped", {
+      resendEmailId: full.id,
+      from: full.from,
+      images: remoteImageUrls.length,
+      stored: mirror.stored.length,
+      skippedForTime
+    });
+  }
 
   const metadata = await runStage("extract_metadata", () =>
     extractMetadata({
@@ -667,6 +712,26 @@ function parseHintUrl(value: string): URL | null {
   }
 
   return null;
+}
+
+/**
+ * Returns a claimed but unstarted event to the queue as if it had never been
+ * claimed, so the next tick picks it up with its attempt count intact.
+ */
+async function releaseClaimedEvent(row: WebhookEventRow): Promise<void> {
+  const supabaseAdmin = getSupabaseAdmin();
+  const { error } = await supabaseAdmin
+    .from("webhook_events")
+    .update({
+      status: "received",
+      attempt_count: Math.max(0, (row.attempt_count ?? 1) - 1)
+    })
+    .eq("id", row.id)
+    .eq("status", "processing");
+
+  if (error) {
+    console.error("Failed to release webhook_event", { eventId: row.id, error });
+  }
 }
 
 async function markEventStatus(

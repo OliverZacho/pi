@@ -2,6 +2,7 @@ import type { Resend } from "resend";
 import { SUPPORT_EMAIL, SUPPORT_INBOX_ADDRESSES } from "./docs/support";
 import { getSupabaseAdmin } from "./supabase-admin";
 import type { Json } from "@/types/supabase";
+import { getInboundEmail } from "./resend-inbound";
 
 /**
  * Inbound support inbox.
@@ -80,7 +81,8 @@ export async function ingestSupportEmail(
   resend: Resend,
   event: ResendInboundEvent
 ): Promise<{ id: string; deduplicated: boolean }> {
-  const { data: full, error: fetchError } = await resend.emails.receiving.get(
+  const { data: full, error: fetchError } = await getInboundEmail(
+    resend,
     event.data.email_id
   );
 
