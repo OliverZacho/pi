@@ -27,19 +27,74 @@ type PageMetadataInput = {
 };
 
 /**
+ * Bump after re-rendering public/og.png (scripts/og-image/render.ts). Slack,
+ * iMessage and LinkedIn cache card images by URL, so an unchanged URL keeps
+ * showing the old picture for days.
+ */
+const OG_IMAGE_VERSION = 1;
+
+/**
+ * Sitewide share image. Without it, iMessage and WhatsApp scraped the first
+ * large <img> on the page instead, which on the homepage was another brand's
+ * newsletter (a GANNI product shot) under Pirol's title.
+ */
+const OG_IMAGE = {
+  url: `${SITE_URL}/og.png?v=${OG_IMAGE_VERSION}`,
+  width: 1200,
+  height: 630,
+  alt: "Pirol: see how the best brands do email"
+};
+
+/**
+ * Card title for a page title. Tab titles carry a " — Pirol" suffix, which
+ * reads as a stray dash on a link card; the card already names the site
+ * (og:site_name, and the domain under the title in iMessage).
+ */
+function cardTitle(title: string): string {
+  return title.replace(/\s+—\s+Pirol(?: Learn)?$/, "");
+}
+
+type SocialCardInput = {
+  title: string;
+  description?: string;
+  url: string;
+  type?: "website" | "article";
+};
+
+/**
+ * Complete Open Graph + Twitter card. Next.js replaces (rather than merges)
+ * the `openGraph` and `twitter` objects when a page overrides the root
+ * layout's, so every page that sets a card builds the whole thing here.
+ */
+export function socialCard({
+  title,
+  description,
+  url,
+  type = "website"
+}: SocialCardInput): Pick<Metadata, "openGraph" | "twitter"> {
+  const heading = cardTitle(title);
+  return {
+    openGraph: {
+      type,
+      url,
+      siteName: "Pirol",
+      locale: "en",
+      title: heading,
+      description,
+      images: [OG_IMAGE]
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: heading,
+      description,
+      images: [OG_IMAGE]
+    }
+  };
+}
+
+/**
  * Title + description + self-referencing canonical + Open Graph / Twitter
  * card for one indexable page.
- *
- * Next.js replaces (rather than merges) the `openGraph` and `twitter` objects
- * when a page overrides the root layout's, so this builds a complete card
- * every time instead of relying on inherited fields.
- *
- * No `og:image` is set: the site has no served raster image to point at, and
- * the one image asset it does have (`/icon.svg`) is an SVG, which Slack,
- * LinkedIn and X all ignore for social cards. Pointing at a 404 or an
- * unsupported format is worse than no image, same rule as the absent `logo`
- * in `lib/structured-data.ts`. Add `og:image` here once a real PNG/JPG
- * card exists.
  */
 export function pageMetadata({
   title,
@@ -50,27 +105,16 @@ export function pageMetadata({
   type = "website"
 }: PageMetadataInput): Metadata {
   const url = canonicalUrl(path);
-  const ogTitle = socialTitle ?? title;
-  const ogDescription = socialDescription ?? description;
 
   return {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: {
-      type,
+    ...socialCard({
+      title: socialTitle ?? title,
+      description: socialDescription ?? description,
       url,
-      siteName: "Pirol",
-      locale: "en",
-      title: ogTitle,
-      description: ogDescription
-    },
-    // "summary" rather than "summary_large_image" — the large card renders as
-    // a blank slab without an image. Switch it when og:image lands.
-    twitter: {
-      card: "summary",
-      title: ogTitle,
-      description: ogDescription
-    }
+      type
+    })
   };
 }

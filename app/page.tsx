@@ -16,7 +16,7 @@ import { pageMetadata } from "@/lib/page-metadata";
 export const revalidate = 3600;
 
 export const metadata = pageMetadata({
-  title: "Pirol — See how the best brands do email",
+  title: "Pirol: See how the best brands do email",
   description:
     "Pirol tracks how real brands run their email marketing. Browse a curated catalogue of newsletters, study what top senders do, and learn how to choose and run your email platform.",
   path: "/"

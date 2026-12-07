@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Analytics } from "@vercel/analytics/next";
 import { SITE_URL } from "@/lib/site";
+import { socialCard } from "@/lib/page-metadata";
 import { SESSION_HINT_SCRIPT } from "@/lib/session-hint";
 import UpgradeModalProvider from "@/components/onboarding/UpgradeModalProvider";
 
@@ -18,23 +19,15 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   // Public-facing fallback for any page that doesn't set its own title.
   // Individual pages provide their own "X — Pirol" titles.
-  title: "Pirol — Email marketing intelligence",
+  title: "Pirol: Email marketing intelligence",
   description: SITE_DESCRIPTION,
-  // Link previews (Slack / LinkedIn / X) were completely bare before this.
-  // See lib/page-metadata.ts for why there's no og:image yet.
-  openGraph: {
-    type: "website",
-    url: SITE_URL,
-    siteName: "Pirol",
-    locale: "en",
-    title: "Pirol — Email marketing intelligence",
-    description: SITE_DESCRIPTION
-  },
-  twitter: {
-    card: "summary",
-    title: "Pirol — Email marketing intelligence",
-    description: SITE_DESCRIPTION
-  }
+  // Link previews (Slack / LinkedIn / X / iMessage) for pages that don't set
+  // their own card.
+  ...socialCard({
+    title: "Pirol: Email marketing intelligence",
+    description: SITE_DESCRIPTION,
+    url: SITE_URL
+  })
 };
 
 type RootLayoutProps = {
