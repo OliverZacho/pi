@@ -309,14 +309,31 @@ export async function uploadEmailHtml(emailId: string, html: string): Promise<st
   return path;
 }
 
+/** Reason recorded for images skipped because the mirror budget ran out. */
+export const MIRROR_BUDGET_EXCEEDED = "mirror time budget exceeded";
+
+/**
+ * Mirrors an email's remote images into the `email-assets` bucket, one at a
+ * time.
+ *
+ * `budgetMs` caps the whole call. Ingest needs it: a sender whose image CDN
+ * throttles us (Farfetch answers ~20 of its 50 to 70 product images with
+ * 429s) costs up to three fetches plus backoff per image, and with no cap
+ * the stage ran past Vercel's 300s limit and killed the run before the email
+ * was stored (2026-12-07). Images not reached in time are reported in
+ * `failedUrls` with {@link MIRROR_BUDGET_EXCEEDED} so the mirror backfill can
+ * pick them up later. Backfill scripts leave it unbounded.
+ */
 export async function mirrorRemoteImages(
-  urls: string[]
+  urls: string[],
+  options: { budgetMs?: number } = {}
 ): Promise<MirrorResult> {
   const supabase = getSupabaseAdmin();
   const seenPaths = new Set<string>();
   const stored: MirroredImage[] = [];
   const failedUrls: { url: string; reason: string }[] = [];
   const uniqueUrls = Array.from(new Set(urls.filter(Boolean)));
+  const deadline = Date.now() + (options.budgetMs ?? Number.POSITIVE_INFINITY);
 
   for (const url of uniqueUrls) {
     let lastReason = "unknown error";
@@ -326,8 +343,13 @@ export async function mirrorRemoteImages(
       if (attempt > 1) {
         await sleep(MIRROR_RETRY_DELAY_MS * (attempt - 1));
       }
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) {
+        lastReason = MIRROR_BUDGET_EXCEEDED;
+        break;
+      }
       try {
-        const fetched = await fetchImage(url);
+        const fetched = await fetchImage(url, Math.min(FETCH_TIMEOUT_MS, remainingMs));
         const extension = guessExtension(fetched.contentType, url);
         const digest = createHash("sha1").update(fetched.bytes).digest("hex");
         // Storage paths are content-addressed by SHA-1 alone — the
@@ -617,9 +639,12 @@ export async function getSignedAssets(
   return result;
 }
 
-async function fetchImage(url: string): Promise<{ bytes: Uint8Array; contentType: string }> {
+async function fetchImage(
+  url: string,
+  timeoutMs: number = FETCH_TIMEOUT_MS
+): Promise<{ bytes: Uint8Array; contentType: string }> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(url, {

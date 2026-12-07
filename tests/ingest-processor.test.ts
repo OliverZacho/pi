@@ -42,6 +42,7 @@ vi.mock("@/lib/resend", () => ({
 }));
 
 vi.mock("@/lib/storage", () => ({
+  MIRROR_BUDGET_EXCEEDED: "mirror time budget exceeded",
   uploadEmailHtml: mocks.uploadEmailHtmlMock,
   mirrorRemoteImages: mocks.mirrorRemoteImagesMock
 }));
@@ -92,6 +93,37 @@ describe("processNextBatch", () => {
       skipped: 0,
       outcomes: []
     });
+  });
+
+  it("hands claimed events back to the queue once the batch is out of time", async () => {
+    mocks.rpcMock.mockResolvedValueOnce({
+      data: [
+        {
+          id: "evt-late",
+          source: "resend",
+          svix_id: "msg_late",
+          event_type: "email.received",
+          status: "processing",
+          attempt_count: 2,
+          payload: {
+            type: "email.received",
+            created_at: "2026-12-07T00:00:00Z",
+            data: { email_id: "em_late", from: "a@b.com", to: [], subject: "x" }
+          }
+        }
+      ],
+      error: null
+    });
+    const statusEqMock = vi.fn().mockResolvedValue({ data: null, error: null });
+    mocks.updateEqMock.mockReturnValueOnce({ eq: statusEqMock });
+
+    const result = await processNextBatch(5, { startBy: Date.now() - 1 });
+
+    expect(mocks.receivingGetMock).not.toHaveBeenCalled();
+    expect(mocks.updateMock).toHaveBeenCalledWith({ status: "received", attempt_count: 1 });
+    expect(mocks.updateEqMock).toHaveBeenCalledWith("id", "evt-late");
+    expect(statusEqMock).toHaveBeenCalledWith("status", "processing");
+    expect(result).toMatchObject({ claimed: 1, processed: 0, failed: 0, skipped: 1 });
   });
 
   it("processes a happy-path email.received event through the pipeline", async () => {
@@ -174,9 +206,10 @@ describe("processNextBatch", () => {
     });
 
     expect(mocks.uploadEmailHtmlMock).toHaveBeenCalledWith("em_1", expect.any(String));
-    expect(mocks.mirrorRemoteImagesMock).toHaveBeenCalledWith([
-      "https://cdn.example.com/banner.png"
-    ]);
+    expect(mocks.mirrorRemoteImagesMock).toHaveBeenCalledWith(
+      ["https://cdn.example.com/banner.png"],
+      { budgetMs: expect.any(Number) }
+    );
     expect(mocks.storeProcessedEmailMock).toHaveBeenCalledWith(
       expect.objectContaining({
         resendId: "em_1",

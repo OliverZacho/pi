@@ -4,6 +4,15 @@ import { warmExploreFeed } from "@/lib/explore-db";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+export const maxDuration = 300;
+
+/**
+ * No new event is started after this much of the run has passed. One event
+ * takes at most ~150s even when a sender's image CDN throttles us (mirroring
+ * is capped at 75s), so this keeps a full batch inside maxDuration; claimed
+ * events left over go back to the queue for the next tick.
+ */
+const START_NEW_EVENTS_WITHIN_MS = 120_000;
 
 const DEFAULT_BATCH_LIMIT = 5;
 const MAX_BATCH_LIMIT = 50;
@@ -44,8 +53,11 @@ async function runProcessor(request: Request) {
     ? Math.min(requestedLimit, MAX_BATCH_LIMIT)
     : DEFAULT_BATCH_LIMIT;
 
+  const startedAt = Date.now();
   try {
-    const result = await processNextBatch(limit);
+    const result = await processNextBatch(limit, {
+      startBy: startedAt + START_NEW_EVENTS_WITHIN_MS
+    });
     // This route runs every 30 seconds, which makes it the heartbeat that
     // keeps Explore's cached landing feed fresh: the call is a cache read
     // unless the entry has aged out, and then the refresh happens here

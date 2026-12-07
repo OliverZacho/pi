@@ -29,6 +29,7 @@ import {
   __resetSignedUrlCacheForTests,
   getSignedAssets,
   getSignedHtml,
+  MIRROR_BUDGET_EXCEEDED,
   mirrorRemoteImages,
   uploadEmailHtml
 } from "@/lib/storage";
@@ -180,6 +181,22 @@ describe("mirrorRemoteImages", () => {
 
     expect(result.storedPaths).toEqual([]);
     expect(result.failedUrls[0].reason).toMatch(/too large/);
+  });
+
+  it("skips the remaining images once the time budget is spent", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    const result = await mirrorRemoteImages(
+      ["https://cdn.example.com/a.png", "https://cdn.example.com/b.png"],
+      { budgetMs: 0 }
+    );
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(result.storedPaths).toEqual([]);
+    expect(result.failedUrls).toEqual([
+      { url: "https://cdn.example.com/a.png", reason: MIRROR_BUDGET_EXCEEDED },
+      { url: "https://cdn.example.com/b.png", reason: MIRROR_BUDGET_EXCEEDED }
+    ]);
   });
 });
 
