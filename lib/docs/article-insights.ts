@@ -12,17 +12,15 @@
  * falls back to its static prose + CTA.
  */
 import type { DocInsightKey } from "./content";
-import {
-  formatHourOfDay,
-  getActiveTimeZone
-} from "@/lib/datetime";
+import { formatHourOfDay } from "@/lib/datetime";
 import {
   getCadenceInsights,
   getContentMixInsights,
   getDiscountInsights,
   getEspInsights,
   getSendTimeInsights,
-  type ExampleBrand
+  type ExampleBrand,
+  type TimingRow
 } from "./insights";
 
 export type FigureData =
@@ -31,10 +29,14 @@ export type FigureData =
   | { kind: "shareBar"; caption?: string; segments: { label: string; share: number }[] }
   /** 24-cell hour-of-day heatmap; `peakIndex` is outlined. */
   | { kind: "heatStrip"; caption?: string; cells: number[]; peakIndex: number }
+  /** Plain data table; the first column holds the row headings. */
+  | { kind: "table"; caption?: string; columns: string[]; rows: string[][] }
   /** Ranked bars with an optional average reference line. */
   | {
       kind: "rangeBars";
       caption?: string;
+      /** Keep the given order (e.g. weekdays) instead of ranking by value. */
+      keepOrder?: boolean;
       items: { label: string; value: number; display: string }[];
       reference?: { label: string; value: number };
     }
@@ -189,54 +191,118 @@ async function buildEsp(): Promise<ArticleInsights> {
   return { tokens, figures, examples };
 }
 
+const DAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday"
+];
+
+function timingTable(
+  firstColumn: string,
+  caption: string,
+  rows: TimingRow[]
+): FigureData {
+  return {
+    kind: "table",
+    caption,
+    columns: [firstColumn, "Brands", "Busiest hour", "Busiest day", "Quietest day"],
+    rows: rows.map((r) => [
+      r.label,
+      r.brandCount.toString(),
+      formatHourOfDay(r.peakHour, { case: "lower" }),
+      `${DAYS[r.peakDay]} (${r.peakDayShare}%)`,
+      `${DAYS[r.quietDay]} (${r.quietDayShare}%)`
+    ])
+  };
+}
+
 async function buildSendTime(): Promise<ArticleInsights> {
   const d = await getSendTimeInsights();
   if (!d) return EMPTY;
 
-  const zone = getActiveTimeZone();
-  // Quietest daytime hour (6am–9pm) — the gap the "find the gap" section uses.
-  let quietHour = 6;
-  for (let h = 6; h <= 21; h++) if (d.hourly[h] < d.hourly[quietHour]) quietHour = h;
+  const hour = (h: number) => formatHourOfDay(h, { case: "lower" });
+  const share = (n: number) => `${Math.round((100 * n) / d.sendCount)}%`;
+  /** Share of sends from `from` up to, not including, `to`. */
+  const between = (from: number, to: number) =>
+    share(d.hourly.slice(from, to).reduce((a, b) => a + b, 0));
 
-  const tokens: Record<string, string> = {};
-  put(tokens, "peakHourLabel", d.peak.label);
-  put(tokens, "peakShare", `${d.peak.share}%`);
-  put(tokens, "morningShare", `${d.morningShare}%`);
-  put(tokens, "afternoonShare", `${d.afternoonShare}%`);
-  put(tokens, "eveningShare", `${d.eveningShare}%`);
-  put(
-    tokens,
-    "quietHourLabel",
-    formatHourOfDay(quietHour, { case: "lower", withZone: true, zone })
-  );
-  put(
-    tokens,
-    "sendTimeByIndustry",
-    d.byIndustry.length
-      ? joinList(d.byIndustry.slice(0, 3).map((i) => `${i.industry} near ${i.peakLabel}`)) + "."
-      : undefined
-  );
+  const hoursRanked = d.hourly
+    .map((n, h) => ({ n, h }))
+    .sort((a, b) => b.n - a.n);
+  const peak = hoursRanked[0];
+  // Quietest hour of the working day; nights are quiet for a reason.
+  const quiet = hoursRanked.filter(({ h }) => h >= 8 && h < 18).at(-1)!;
+  const daysRanked = d.daily
+    .map((n, i) => ({ n, day: DAYS[i] }))
+    .sort((a, b) => b.n - a.n);
+  const [topDay, secondDay] = daysRanked;
+  const quietDay = daysRanked[daysRanked.length - 1];
+
+  const tokens: Record<string, string> = {
+    brandCount: d.brandCount.toString(),
+    sendCount: d.sendCount.toLocaleString("en-US"),
+    peakHour: hour(peak.h),
+    peakHourEnd: hour(peak.h + 1),
+    peakShare: share(peak.n),
+    secondHour: hour(hoursRanked[1].h),
+    thirdHour: hour(hoursRanked[2].h),
+    morningShare: between(6, 12),
+    afternoonShare: between(12, 17),
+    eveningShare: between(17, 22),
+    quietHour: hour(quiet.h),
+    quietHourShare: share(quiet.n),
+    topDay: topDay.day,
+    topDayShare: share(topDay.n),
+    secondDay: secondDay.day,
+    secondDayShare: share(secondDay.n),
+    quietDay: quietDay.day,
+    quietDayShare: share(quietDay.n)
+  };
 
   const figures: Record<string, FigureData> = {
-    sendHeat: {
-      kind: "heatStrip",
-      caption: "Send volume by hour of day — darker is busier",
-      cells: d.hourly,
-      peakIndex: d.peakHour
-    },
     sendTimeStats: {
       kind: "statStrip",
       items: [
-        { value: d.peak.label, label: "Peak send hour" },
-        { value: `${d.morningShare}%`, label: "Land in the morning" },
-        { value: `${d.eveningShare}%`, label: "Land in the evening" }
+        { value: hour(peak.h), label: `Busiest hour, ${share(peak.n)} of emails` },
+        { value: topDay.day, label: `Busiest day, ${share(topDay.n)} of emails` },
+        { value: quietDay.day, label: `Quietest day, ${share(quietDay.n)} of emails` }
       ]
+    },
+    sendHeat: {
+      kind: "heatStrip",
+      caption: "Emails by hour of day, in each brand's local time. Darker is busier.",
+      cells: d.hourly,
+      peakIndex: peak.h
+    },
+    sendDays: {
+      kind: "rangeBars",
+      caption: "Share of emails sent on each day of the week",
+      keepOrder: true,
+      items: d.daily.map((n, i) => ({ label: DAYS[i], value: n, display: share(n) }))
     }
   };
+  if (d.byCountry.length) {
+    figures.sendCountries = timingTable(
+      "Country",
+      "Send times by the brand's home market, in local time",
+      d.byCountry
+    );
+  }
+  if (d.byIndustry.length) {
+    figures.sendIndustries = timingTable(
+      "Industry",
+      "Send times by industry, in each brand's local time",
+      d.byIndustry
+    );
+  }
 
   const examples = examplesBlock(
-    `Brands that send at ${d.peak.label}`,
-    "Brands whose own busiest hour is the archive's peak, ranked by how much of their email lands in it.",
+    `Brands that send at ${hour(peak.h)}`,
+    `Brands whose own busiest hour is ${hour(peak.h)} local time, ranked by how much of their email lands in it.`,
     d.examples,
     (b) => `${b.value}% of sends`
   );

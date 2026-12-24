@@ -330,6 +330,48 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Data table, scrolls sideways on narrow screens */
+.tableWrap {
+  margin: 0.6rem 0 1.6rem;
+  overflow-x: auto;
+}
+
+.dataTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dataTable caption {
+  margin-bottom: 0.65rem;
+  font-size: 0.8rem;
+  text-align: left;
+  color: var(--ink-faint);
+}
+
+.dataTable th,
+.dataTable td {
+  padding: 0.5rem 0.9rem 0.5rem 0;
+  border-bottom: 1px solid rgba(11, 11, 12, 0.08);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.dataTable thead th {
+  font-weight: 500;
+  color: var(--ink-faint);
+}
+
+.dataTable tbody th {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.dataTable td {
+  color: var(--ink-soft);
+}
+
 /* Hour-of-day heatmap */
 .heatFigure {
   margin: 0.6rem 0 1.6rem;

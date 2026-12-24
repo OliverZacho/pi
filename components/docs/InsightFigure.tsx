@@ -14,6 +14,8 @@ export default function InsightFigure({ figure }: { figure: FigureData }) {
       return <ShareBar figure={figure} />;
     case "heatStrip":
       return <HeatStrip figure={figure} />;
+    case "table":
+      return <DataTable figure={figure} />;
     case "rangeBars":
       return <RangeBars figure={figure} />;
     case "pairedBars":
@@ -106,9 +108,41 @@ function HeatStrip({ figure }: { figure: Extract<FigureData, { kind: "heatStrip"
   );
 }
 
+function DataTable({ figure }: { figure: Extract<FigureData, { kind: "table" }> }) {
+  if (figure.rows.length === 0) return null;
+  return (
+    <div className={styles.tableWrap}>
+      <table className={styles.dataTable}>
+        {figure.caption ? <caption>{figure.caption}</caption> : null}
+        <thead>
+          <tr>
+            {figure.columns.map((column) => (
+              <th key={column} scope="col">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {figure.rows.map(([heading, ...cells]) => (
+            <tr key={heading}>
+              <th scope="row">{heading}</th>
+              {cells.map((cell, i) => (
+                <td key={i}>{cell}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function RangeBars({ figure }: { figure: Extract<FigureData, { kind: "rangeBars" }> }) {
   if (figure.items.length === 0) return null;
-  const items = [...figure.items].sort((a, b) => b.value - a.value);
+  const items = figure.keepOrder
+    ? figure.items
+    : [...figure.items].sort((a, b) => b.value - a.value);
   const max = Math.max(1, ...items.map((i) => i.value), figure.reference?.value ?? 0);
   const refPct = figure.reference ? (figure.reference.value / max) * 100 : null;
   return (
