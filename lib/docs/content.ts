@@ -517,7 +517,7 @@ export const DOC_CATEGORIES: DocCategory[] = [
             id: "where-is-the-crowd",
             heading: "When is the inbox most crowded?",
             body: [
-              "Mapped across the day, send volume is anything but even. The brands Pirol tracks concentrate heavily in daylight hours, with {{morningShare}} of all sends landing in the morning and a pronounced spike at {{peakHourLabel}}.",
+              "Mapped across the day, send volume is anything but even. The brands Pirol tracks concentrate heavily in daylight hours, with {{morningShare}} of all sends landing in the morning and a pronounced spike at {{peakHour}}.",
               "Every dark cell below is a contested hour; every pale one is comparatively open air."
             ],
             figure: { kind: "heatStrip", dataKey: "sendHeat" }
@@ -526,8 +526,8 @@ export const DOC_CATEGORIES: DocCategory[] = [
             id: "the-quiet-windows",
             heading: "Where are the quiet windows?",
             body: [
-              "The valleys matter more than the peaks. Among tracked brands, volume thins markedly around {{quietHourLabel}}, when far fewer messages contend for the same inbox — a natural candidate for a send that needs to be seen rather than scrolled past.",
-              "Timing also varies by sector, so your competitors' quiet hours may not match the market's: peaks fall {{sendTimeByIndustry}} The opening you want is the one specific to the brands you compete with, not the average across everyone."
+              "The valleys matter more than the peaks. Among tracked brands, volume thins markedly around {{quietHour}}, when far fewer messages contend for the same inbox — a natural candidate for a send that needs to be seen rather than scrolled past.",
+              "Timing also varies by sector, so your competitors' quiet hours may not match the market's. The opening you want is the one specific to the brands you compete with, not the average across everyone."
             ]
           },
           {
@@ -549,7 +549,7 @@ export const DOC_CATEGORIES: DocCategory[] = [
           {
             question: "When is the inbox least crowded?",
             answer:
-              "Across tracked brands, send volume thins around {{quietHourLabel}}, well away from the {{peakHourLabel}} peak. The least-crowded window for your specific audience depends on your competitors, which is why mapping them directly beats relying on an average."
+              "Across tracked brands, send volume thins around {{quietHour}}, well away from the {{peakHour}} peak. The least-crowded window for your specific audience depends on your competitors, which is why mapping them directly beats relying on an average."
           },
           {
             question: "How do I find the best send-time gap?",
