@@ -5,9 +5,8 @@
  * email archive so the benchmark articles ("Which ESP do brands use?", "Best
  * time to send", …) can quote live figures that grow as more email lands. The
  * shape mirrors the per-brand teaser in `app/api/explore/brand-insight/route.ts`
- * (cohort/ESP logic) and reuses the same zoned-hour bucketing as
- * `lib/brand-db.ts` — only here the cohort is the *whole* archive rather than a
- * single brand.
+ * (cohort/ESP logic) — only here the cohort is the *whole* archive rather than
+ * a single brand.
  *
  * Server-only: every function reaches the database through the service-role
  * `getSupabaseAdmin()` client, exactly like the public teaser routes. They are
@@ -20,6 +19,7 @@
  */
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   EMAIL_CATEGORY_LABELS,
   ESP_LABELS,
@@ -27,11 +27,9 @@ import {
   type EmailCategory,
   type EspProvider
 } from "@/lib/admin-types";
-import {
-  formatHourOfDay,
-  getActiveTimeZone
-} from "@/lib/datetime";
+import { countryName } from "@/lib/country";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { fetchAllRows } from "@/lib/supabase-paging";
 import { loadIndexableBrands } from "@/lib/brand-link-index";
 
 /** A brand needs at least this many sends to count toward a benchmark. */
@@ -55,8 +53,6 @@ type BrandAgg = {
   discDepthMax: number;
   minMs: number;
   maxMs: number;
-  /** Sends per hour of day in the platform time zone (index 0 = midnight). */
-  hourly: number[];
   /** Sends per classified type (e.g. "sale"); unclassified sends left out. */
   categories: Map<string, number>;
 };
@@ -83,7 +79,6 @@ type InsightsPayload = {
     first_at: string;
     last_at: string;
     esp_counts: Record<string, number>;
-    hour_counts: Record<string, number>;
     category_counts: Record<string, number>;
   }[];
 };
@@ -99,8 +94,8 @@ type InsightsPayload = {
  * each refresh then took 13 to 19 s per page and stalled ingest and every
  * other query behind it.
  *
- * Send hours are bucketed in the snapshot in Europe/Copenhagen, the platform
- * zone (`getActiveTimeZone()`); the labels below format in the same zone.
+ * Send hours and weekdays come from a different snapshot, in each brand's
+ * local time: see `loadBrandTimings`.
  */
 const loadArchiveSample = cache(async (): Promise<ArchiveSample | null> => {
   try {
@@ -119,11 +114,6 @@ const loadArchiveSample = cache(async (): Promise<ArchiveSample | null> => {
 
     const stats = new Map<string, BrandAgg>();
     for (const b of payload.brands ?? []) {
-      const hourly = new Array<number>(24).fill(0);
-      for (const [hour, n] of Object.entries(b.hour_counts ?? {})) {
-        const h = Number(hour);
-        if (Number.isInteger(h) && h >= 0 && h < 24) hourly[h] += n;
-      }
       stats.set(b.company_id, {
         n: b.sends,
         espCounts: new Map(Object.entries(b.esp_counts ?? {})),
@@ -132,7 +122,6 @@ const loadArchiveSample = cache(async (): Promise<ArchiveSample | null> => {
         discDepthMax: b.discount_max,
         minMs: new Date(b.first_at).getTime(),
         maxMs: new Date(b.last_at).getTime(),
-        hourly,
         categories: new Map(Object.entries(b.category_counts ?? {}))
       });
     }
@@ -352,110 +341,187 @@ export const getEspInsights = unstable_cache(
 
 /* ------------------------------- Send time -------------------------------- */
 
+/** A country or industry needs this many brands before we quote its timing. */
+const MIN_BRANDS_PER_TIMING_ROW = 20;
+/** ...and this many sends, so one busy week can't pick the "busiest day". */
+const MIN_SENDS_PER_TIMING_ROW = 1000;
+
+/** One brand's sends in the local time of its primary market. */
+type BrandTiming = {
+  id: string;
+  country: string;
+  markets: string[];
+  sends: number;
+  /** Hour of day (0 to 23) → sends. */
+  hourCounts: Record<string, number>;
+  /** Postgres weekday (0 = Sunday, 6 = Saturday) → sends. */
+  dayCounts: Record<string, number>;
+};
+
+type TimingSnapshotRow = {
+  company_id: string;
+  campaigns: number;
+  hour_counts: Record<string, number> | null;
+  weekday_counts: Record<string, number> | null;
+};
+
+/** Timing of one country or industry. Days are indexes, 0 = Monday. */
+export type TimingRow = {
+  label: string;
+  brandCount: number;
+  peakHour: number;
+  peakDay: number;
+  peakDayShare: number;
+  quietDay: number;
+  quietDayShare: number;
+};
+
 export type SendTimeInsights = {
   sendCount: number;
-  peak: { label: string; share: number };
-  peakHour: number;
-  /** Send volume bucketed into all 24 hours (index 0 = midnight). */
+  brandCount: number;
+  /** Sends per local hour (index 0 = midnight). */
   hourly: number[];
-  morningShare: number;
-  afternoonShare: number;
-  eveningShare: number;
-  topHours: { label: string; value: number; display: string }[];
-  byIndustry: { industry: string; peakLabel: string }[];
+  /** Sends per local weekday (index 0 = Monday). */
+  daily: number[];
+  byCountry: TimingRow[];
+  byIndustry: TimingRow[];
   /** Brands whose own busiest hour is the archive's peak, most concentrated first. */
   examples: ExampleBrand[];
 };
 
+function indexOfMax(xs: number[]): number {
+  return xs.indexOf(Math.max(...xs));
+}
+
+/** Sums a set of brands into one hour and one weekday distribution. */
+function sumTiming(brands: BrandTiming[]): { hourly: number[]; daily: number[] } {
+  const hourly = new Array<number>(24).fill(0);
+  const daily = new Array<number>(7).fill(0);
+  for (const b of brands) {
+    for (const [h, n] of Object.entries(b.hourCounts)) hourly[Number(h)] += n;
+    for (const [d, n] of Object.entries(b.dayCounts)) daily[(Number(d) + 6) % 7] += n;
+  }
+  return { hourly, daily };
+}
+
+/** One row per group that clears the floors, most brands first. */
+function timingRows(
+  brands: BrandTiming[],
+  groupsOf: (b: BrandTiming) => string[],
+  labelOf: (key: string) => string
+): TimingRow[] {
+  const groups = new Map<string, BrandTiming[]>();
+  for (const b of brands) {
+    for (const key of groupsOf(b)) {
+      const group = groups.get(key);
+      if (group) group.push(b);
+      else groups.set(key, [b]);
+    }
+  }
+  const rows: TimingRow[] = [];
+  for (const [key, group] of groups) {
+    const { hourly, daily } = sumTiming(group);
+    const total = daily.reduce((a, b) => a + b, 0);
+    if (group.length < MIN_BRANDS_PER_TIMING_ROW || total < MIN_SENDS_PER_TIMING_ROW) {
+      continue;
+    }
+    const peakDay = indexOfMax(daily);
+    const quietDay = daily.indexOf(Math.min(...daily));
+    rows.push({
+      label: labelOf(key),
+      brandCount: group.length,
+      peakHour: indexOfMax(hourly),
+      peakDay,
+      peakDayShare: Math.round((100 * daily[peakDay]) / total),
+      quietDay,
+      quietDayShare: Math.round((100 * daily[quietDay]) / total)
+    });
+  }
+  return rows.sort((a, b) => b.brandCount - a.brandCount);
+}
+
+/**
+ * Per-brand timing from `brand_campaign_stats_snapshot`, the same source as
+ * the brand pages. It buckets in the brand's local time and leaves out welcome
+ * emails. Brands whose market has no mapped zone are bucketed in UTC there, so
+ * they are dropped here.
+ */
+async function loadBrandTimings(): Promise<BrandTiming[]> {
+  const admin = getSupabaseAdmin();
+  const [stats, companies] = await Promise.all([
+    fetchAllRows<TimingSnapshotRow>((from, to) =>
+      // Untyped client: the snapshot isn't in the generated types.
+      (admin as unknown as SupabaseClient)
+        .from("brand_campaign_stats_snapshot")
+        .select("company_id, campaigns, hour_counts, weekday_counts")
+        .neq("zone_label", "UTC")
+        .order("company_id")
+        .range(from, to)
+    ),
+    fetchAllRows((from, to) =>
+      admin
+        .from("companies")
+        .select("id, markets, primary_market_country")
+        .is("deleted_at", null)
+        .order("id")
+        .range(from, to)
+    )
+  ]);
+  const byId = new Map(companies.map((c) => [c.id, c]));
+  const out: BrandTiming[] = [];
+  for (const row of stats) {
+    const company = byId.get(row.company_id);
+    if (!company?.primary_market_country || !row.campaigns) continue;
+    out.push({
+      id: company.id,
+      country: company.primary_market_country,
+      markets: (company.markets ?? []).filter(Boolean),
+      sends: row.campaigns,
+      hourCounts: row.hour_counts ?? {},
+      dayCounts: row.weekday_counts ?? {}
+    });
+  }
+  return out;
+}
+
+/** Send hour and weekday, each brand counted in its own local time. */
 export const getSendTimeInsights = unstable_cache(
   async (): Promise<SendTimeInsights | null> => {
-    const sample = await loadArchiveSample();
-    if (!sample) return null;
+    const brands = await loadBrandTimings().catch((error) => {
+      console.error("[docs/insights] send time load failed", error);
+      return [];
+    });
+    if (brands.length === 0) return null;
 
-    const zone = getActiveTimeZone();
-    const hourly = new Array<number>(24).fill(0);
-    const indHourly = new Map<string, number[]>();
-    const brandHourly = new Map<string, number[]>();
+    const { hourly, daily } = sumTiming(brands);
+    const peakHour = indexOfMax(hourly);
 
-    for (const [id, a] of sample.stats) {
-      brandHourly.set(id, a.hourly);
-      const meta = sample.brands.get(id);
-      for (let h = 0; h < 24; h++) {
-        const c = a.hourly[h];
-        if (c === 0) continue;
-        hourly[h] += c;
-        if (!meta) continue;
-        for (const tag of meta.markets) {
-          let arr = indHourly.get(tag);
-          if (!arr) {
-            arr = new Array<number>(24).fill(0);
-            indHourly.set(tag, arr);
-          }
-          arr[h] += c;
-        }
-      }
-    }
-
-    const totalSends = hourly.reduce((a, b) => a + b, 0);
-    if (totalSends === 0) return null;
-
-    let peakH = 0;
-    for (let i = 1; i < 24; i++) if (hourly[i] > hourly[peakH]) peakH = i;
-
-    const windowShare = (lo: number, hi: number) => {
-      let s = 0;
-      for (let i = lo; i <= hi; i++) s += hourly[i];
-      return Math.round((100 * s) / totalSends);
-    };
-
-    const label = (h: number) =>
-      formatHourOfDay(h, { case: "lower", withZone: true, zone });
-
-    const topHours = hourly
-      .map((c, h) => ({ h, c }))
-      .filter((x) => x.c > 0)
-      .sort((a, b) => b.c - a.c)
-      .slice(0, 5)
-      .map(({ h, c }) => ({
-        label: label(h),
-        value: c,
-        display: `${Math.round((100 * c) / totalSends)}%`
-      }));
-
-    const indMap = industryBrandMap(sample);
-    const byIndustry = topIndustries(indMap, MIN_BRANDS_PER_INDUSTRY, 4)
-      .map(({ key }) => {
-        const arr = indHourly.get(key);
-        if (!arr) return null;
-        let p = 0;
-        for (let i = 1; i < 24; i++) if (arr[i] > arr[p]) p = i;
-        return { industry: prettyIndustry(key), peakLabel: label(p) };
+    const atPeak = brands
+      .filter((b) => {
+        if (b.sends < EXAMPLE_MIN_SENDS) return false;
+        return indexOfMax(sumTiming([b]).hourly) === peakHour;
       })
-      .filter((x): x is NonNullable<typeof x> => x !== null);
-
-    const atPeak: { id: string; value: number }[] = [];
-    for (const [id, counts] of brandHourly) {
-      const n = counts.reduce((a, b) => a + b, 0);
-      if (n < EXAMPLE_MIN_SENDS) continue;
-      if (counts.indexOf(Math.max(...counts)) !== peakH) continue;
-      atPeak.push({ id, value: Math.round((100 * counts[peakH]) / n) });
-    }
-    atPeak.sort((a, b) => b.value - a.value);
+      .map((b) => ({
+        id: b.id,
+        value: Math.round((100 * b.hourCounts[peakHour]) / b.sends)
+      }))
+      .sort((a, b) => b.value - a.value);
 
     return {
-      sendCount: totalSends,
-      peak: { label: label(peakH), share: Math.round((100 * hourly[peakH]) / totalSends) },
-      peakHour: peakH,
+      sendCount: hourly.reduce((a, b) => a + b, 0),
+      brandCount: brands.length,
       hourly,
-      morningShare: windowShare(6, 11),
-      afternoonShare: windowShare(12, 16),
-      eveningShare: windowShare(17, 21),
-      topHours,
-      byIndustry,
+      daily,
+      byCountry: timingRows(brands, (b) => [b.country], countryName),
+      byIndustry: timingRows(
+        brands,
+        (b) => b.markets,
+        prettyIndustry
+      ),
       examples: await toExamples(atPeak)
     };
   },
-  ["docs-insights:send-time:v3"],
+  ["docs-insights:send-time:v4"],
   { revalidate: INSIGHT_TTL }
 );
 

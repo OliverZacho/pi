@@ -28,7 +28,7 @@ export type DocInsightKey =
 /** A server-rendered, static figure embedded in a section. */
 export type DocFigure = {
   /** The visual treatment (see `components/docs/InsightFigure`). */
-  kind: "statStrip" | "shareBar" | "heatStrip" | "rangeBars" | "pairedBars";
+  kind: "statStrip" | "shareBar" | "heatStrip" | "table" | "rangeBars" | "pairedBars";
   /** Selects which prepared figure to render (built by the page from the insight). */
   dataKey: string;
 };
@@ -144,63 +144,95 @@ export const DOC_CATEGORIES: DocCategory[] = [
       },
       {
         slug: "best-time-to-send-email",
-        title: "The best time to send marketing email",
+        title: "Best time to send marketing emails, by hour and day",
         description:
-          "Best-send-time studies contradict one another because each reflects a different list. Here is when the brands Pirol tracks actually reach the inbox — and how to find the window your competitors leave open.",
-        readingTime: "6 min read",
+          "When do brands send marketing emails? See the busiest hours and days of the week, by country and industry, measured from real campaigns in local time.",
+        readingTime: "4 min read",
         insight: "sendTime",
         sections: [
           {
-            id: "is-there-a-best-time",
-            heading: "Is there a universal best time to send email?",
+            id: "short-answer",
+            heading: "What is the best time to send marketing emails?",
             body: [
-              "No — and the reason is structural rather than a matter of insufficient data. Every widely cited \"best time to send\" study reports the average behaviour of a single provider's customer base, which is precisely why their conclusions so rarely survive contact with one another. An apparel brand reaching Copenhagen at breakfast and a software newsletter landing in San Francisco at lunch cannot share one optimal hour, and no amount of averaging will reconcile audiences that live in different time zones, industries and states of mind.",
-              "The figure worth knowing is not a magic hour but the rhythm of your particular market — when the brands competing for the same attention actually arrive in the inbox. Once that rhythm is visible, timing stops being superstition and becomes a question of positioning."
-            ]
-          },
-          {
-            id: "when-brands-send",
-            heading: "When do brands actually send their email?",
-            body: [
-              "Pirol timestamps every captured send and buckets it by hour of the day, in the platform's local time zone. Plotted across a full day, the inbox reveals an unmistakable pulse.",
-              "The single busiest hour is {{peakHourLabel}}, which alone accounts for {{peakShare}} of all sends. Widen the lens and the morning window (6–11am) carries {{morningShare}} of total volume against {{eveningShare}} in the evening (5–9pm) — confirmation that, for the overwhelming majority of brands, the working day still frames the send calendar."
-            ],
-            figure: { kind: "heatStrip", dataKey: "sendHeat" }
-          },
-          {
-            id: "by-daypart",
-            heading: "Morning, afternoon, or evening?",
-            body: [
-              "Bucketed into dayparts, the pattern hardens into something you can plan around — and it splits further by sector, since each industry inherits the daily rhythm of the audience it serves.",
-              "Timing clusters by category: peaks fall {{sendTimeByIndustry}} Knowing where your own sector sits is the difference between arriving with the crowd and arriving deliberately."
+              "The most common time is around {{peakHour}} local time, and the busiest day is {{topDay}}. That comes from {{sendCount}} marketing emails sent by {{brandCount}} brands that Pirol tracks.",
+              "Treat that as a starting point. It shows when brands choose to send, not when people open or buy. The best time for your list is the one that wins when you test it."
             ],
             figure: { kind: "statStrip", dataKey: "sendTimeStats" }
           },
           {
-            id: "find-the-gap",
+            id: "best-hour",
+            heading: "What time of day do brands send emails?",
+            body: [
+              "The busiest hour runs from {{peakHour}} to {{peakHourEnd}}, with {{peakShare}} of all emails. The next busiest start at {{secondHour}} and {{thirdHour}}.",
+              "Between 6am and noon, brands send {{morningShare}} of their email. The afternoon, from noon to 5pm, holds {{afternoonShare}}, and the evening, from 5pm to 10pm, holds {{eveningShare}}."
+            ],
+            figure: { kind: "heatStrip", dataKey: "sendHeat" }
+          },
+          {
+            id: "best-day",
+            heading: "What is the best day of the week to send marketing emails?",
+            body: [
+              "{{topDay}} is the most popular day, with {{topDayShare}} of emails, followed by {{secondDay}} with {{secondDayShare}}. {{quietDay}} is the quietest, with {{quietDayShare}}.",
+              "If every day were equal, each would hold about 14%. The further a day sits from that number, the more brands are choosing it or avoiding it on purpose."
+            ],
+            figure: { kind: "rangeBars", dataKey: "sendDays" }
+          },
+          {
+            id: "by-country",
+            heading: "Do send times differ by country?",
+            body: [
+              "They can, in both the hour and the day. Compare the percentages in the last two columns: when they are close, brands in that country spread their email evenly across the week. When they are far apart, some days are much more crowded than others."
+            ],
+            figure: { kind: "table", dataKey: "sendCountries" }
+          },
+          {
+            id: "by-industry",
+            heading: "What is the best time to send emails in your industry?",
+            body: [
+              "Your subscribers compare you with the other brands in their inbox, so your own industry is a better guide than the overall average. Some brands belong to more than one industry and count in each."
+            ],
+            figure: { kind: "table", dataKey: "sendIndustries" }
+          },
+          {
+            id: "find-your-time",
             heading: "How do you find the best send time for your brand?",
             body: [
-              "Begin by inverting the question. If everyone crowds the same hours, those hours are not opportunities — they are congestion, the inbox equivalent of rush hour. The most valuable slot is frequently the quiet one your competitors have collectively abandoned: among tracked brands, volume thins markedly around {{quietHourLabel}}, when a well-timed message meets far less resistance for the same attention.",
-              "None of this need be guesswork. Place your competitors side by side in Pirol and their individual send-hour patterns appear together, making both the crowded windows and the gaps between them obvious. From there you are no longer copying an average — you are choosing the moment the inbox belongs to you."
+              "Start where your industry sends, then test one change at a time. Split your list at random, send the same email at two different times, and repeat it over several campaigns before you decide. Judge it on clicks and orders, because privacy features in some email apps make open rates unreliable.",
+              "A quieter slot is worth including in the test. During the working day, the fewest emails go out in the hour from {{quietHour}}, with {{quietHourShare}} of the total. Less competition does not guarantee more sales, but it is a clear alternative to the morning rush.",
+              "It also helps to know when your closest competitors send. In Pirol you can put brands side by side and see the hours and days each one uses, and which ones they leave open."
             ],
             cta: { label: "See when your competitors send →", href: "/features/comparisons" }
+          },
+          {
+            id: "method",
+            heading: "How we measured this",
+            body: [
+              "Pirol subscribes to brand newsletters and records when each email was sent. This page counts marketing emails and leaves out welcome emails, which are triggered by a signup.",
+              "Each email is counted in the local time of the brand's main market. Countries with several time zones use one, so brands in the United States and Canada are counted in Eastern time. Brands without a known main market are left out.",
+              "We only see the copy sent to us, so if a brand sends the same email to different subscribers at different times, we record just one of them. The brands we track are mostly consumer brands, with more from Denmark than from any other country. Countries and industries are listed only when we have at least 20 brands and 1,000 emails for them."
+            ]
           }
         ],
         faqs: [
           {
             question: "What is the best time to send marketing emails?",
             answer:
-              "There is no single best time; it depends on your audience and market. Across the brands Pirol tracks, the busiest hour is {{peakHourLabel}} and most volume lands in the morning — which often makes a quieter, less contested window the smarter choice for standing out."
+              "The most common time is around {{peakHour}} local time, when brands tracked by Pirol send {{peakShare}} of their email. There is no single best time for every list, so use it as a starting point and test it against another slot."
+          },
+          {
+            question: "What is the best day to send marketing emails?",
+            answer:
+              "{{topDay}} is the most popular day, with {{topDayShare}} of emails from tracked brands. {{quietDay}} is the quietest, with {{quietDayShare}}."
           },
           {
             question: "Should I send email in the morning or the evening?",
             answer:
-              "Among tracked brands, {{morningShare}} of sends land in the morning versus {{eveningShare}} in the evening. The morning is more competitive precisely because it is more crowded, so the right answer depends on whether you are optimising for reach or for relative quiet."
+              "Morning is more common: brands send {{morningShare}} of their email between 6am and noon, and {{eveningShare}} between 5pm and 10pm. The evening is less crowded, so it is a good alternative to test."
           },
           {
             question: "How can I see when my competitors send?",
             answer:
-              "Pirol records the send time of every captured email and lets you compare brands side by side, so you can map exactly which hours your competitors occupy and which they leave open."
+              "Pirol records when each tracked email was sent and lets you compare brands side by side, so you can see which hours and days your competitors use."
           }
         ]
       },
