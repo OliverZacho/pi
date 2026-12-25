@@ -42,17 +42,12 @@ const INSIGHT_TTL = 1800;
 /**
  * One brand's totals over the archive slice (the newest 40,000 de-duplicated
  * sends). Rolled up in the database by the `docs_brand_insight_stats`
- * snapshot; every benchmark below is built from these, never from emails.
+ * snapshot, which feeds the ESP and content mix benchmarks. Timing, cadence and
+ * discounts use the campaign snapshot instead: see `loadCampaignBrands`.
  */
 type BrandAgg = {
   n: number;
   espCounts: Map<string, number>;
-  /** Sends carrying a discount in (0, 100]. */
-  discCount: number;
-  discDepthSum: number;
-  discDepthMax: number;
-  minMs: number;
-  maxMs: number;
   /** Sends per classified type (e.g. "sale"); unclassified sends left out. */
   categories: Map<string, number>;
 };
@@ -73,11 +68,6 @@ type InsightsPayload = {
   brands: {
     company_id: string;
     sends: number;
-    discount_sends: number;
-    discount_sum: number;
-    discount_max: number;
-    first_at: string;
-    last_at: string;
     esp_counts: Record<string, number>;
     category_counts: Record<string, number>;
   }[];
@@ -94,8 +84,8 @@ type InsightsPayload = {
  * each refresh then took 13 to 19 s per page and stalled ingest and every
  * other query behind it.
  *
- * Send hours and weekdays come from a different snapshot, in each brand's
- * local time: see `loadBrandTimings`.
+ * Timing, cadence and discounts come from a different snapshot: see
+ * `loadCampaignBrands`.
  */
 const loadArchiveSample = cache(async (): Promise<ArchiveSample | null> => {
   try {
@@ -117,11 +107,6 @@ const loadArchiveSample = cache(async (): Promise<ArchiveSample | null> => {
       stats.set(b.company_id, {
         n: b.sends,
         espCounts: new Map(Object.entries(b.esp_counts ?? {})),
-        discCount: b.discount_sends,
-        discDepthSum: b.discount_sum,
-        discDepthMax: b.discount_max,
-        minMs: new Date(b.first_at).getTime(),
-        maxMs: new Date(b.last_at).getTime(),
         categories: new Map(Object.entries(b.category_counts ?? {}))
       });
     }
@@ -145,12 +130,6 @@ function topEspOf(a: BrandAgg): string | null {
     }
   }
   return top;
-}
-
-/** Average sends per week, clamping the active span to ≥7 days. */
-function brandPerWeek(a: BrandAgg): number {
-  const days = Math.max(7, (a.maxMs - a.minMs) / 86_400_000);
-  return (7 * a.n) / days;
 }
 
 /** Industry tag → ids of brands carrying it (a brand can sit in several). */
@@ -195,9 +174,6 @@ function espLabel(id: string): string {
 function categoryLabel(id: string): string {
   return EMAIL_CATEGORY_LABELS[id as EmailCategory] ?? prettyIndustry(id);
 }
-
-const avg = (xs: number[]): number =>
-  xs.length === 0 ? 0 : xs.reduce((a, b) => a + b, 0) / xs.length;
 
 /* ----------------------------- brand examples ----------------------------- */
 
@@ -346,21 +322,34 @@ const MIN_BRANDS_PER_TIMING_ROW = 20;
 /** ...and this many sends, so one busy week can't pick the "busiest day". */
 const MIN_SENDS_PER_TIMING_ROW = 1000;
 
-/** One brand's sends in the local time of its primary market. */
-type BrandTiming = {
+/** One brand's campaign totals, with timing in its primary market's zone. */
+type CampaignBrand = {
   id: string;
-  country: string;
+  country: string | null;
   markets: string[];
   sends: number;
+  spanDays: number;
+  /** Addresses we follow the brand with; above 1 its volume is inflated. */
+  inboxes: number;
+  /** Sends that name a percentage off. */
+  discountSends: number;
+  /** Every distinct percentage the brand has named. */
+  discountDepths: number[];
+  /** False when the market has no mapped zone (bucketed in UTC). */
+  hasLocalTime: boolean;
   /** Hour of day (0 to 23) → sends. */
   hourCounts: Record<string, number>;
   /** Postgres weekday (0 = Sunday, 6 = Saturday) → sends. */
   dayCounts: Record<string, number>;
 };
 
-type TimingSnapshotRow = {
+type CampaignSnapshotRow = {
   company_id: string;
   campaigns: number;
+  span_days: number;
+  zone_label: string | null;
+  discount_count: number;
+  discount_depths: (number | string)[] | null;
   hour_counts: Record<string, number> | null;
   weekday_counts: Record<string, number> | null;
 };
@@ -394,7 +383,7 @@ function indexOfMax(xs: number[]): number {
 }
 
 /** Sums a set of brands into one hour and one weekday distribution. */
-function sumTiming(brands: BrandTiming[]): { hourly: number[]; daily: number[] } {
+function sumTiming(brands: CampaignBrand[]): { hourly: number[]; daily: number[] } {
   const hourly = new Array<number>(24).fill(0);
   const daily = new Array<number>(7).fill(0);
   for (const b of brands) {
@@ -406,11 +395,11 @@ function sumTiming(brands: BrandTiming[]): { hourly: number[]; daily: number[] }
 
 /** One row per group that clears the floors, most brands first. */
 function timingRows(
-  brands: BrandTiming[],
-  groupsOf: (b: BrandTiming) => string[],
+  brands: CampaignBrand[],
+  groupsOf: (b: CampaignBrand) => string[],
   labelOf: (key: string) => string
 ): TimingRow[] {
-  const groups = new Map<string, BrandTiming[]>();
+  const groups = new Map<string, CampaignBrand[]>();
   for (const b of brands) {
     for (const key of groupsOf(b)) {
       const group = groups.get(key);
@@ -441,56 +430,70 @@ function timingRows(
 }
 
 /**
- * Per-brand timing from `brand_campaign_stats_snapshot`, the same source as
- * the brand pages. It buckets in the brand's local time and leaves out welcome
- * emails. Brands whose market has no mapped zone are bucketed in UTC there, so
- * they are dropped here.
+ * Per-brand campaign totals from `brand_campaign_stats_snapshot`, the same
+ * source as the brand pages. It buckets in the brand's local time and leaves
+ * out welcome emails. A load failure returns an empty list.
  */
-async function loadBrandTimings(): Promise<BrandTiming[]> {
+const loadCampaignBrands = cache(async (): Promise<CampaignBrand[]> => {
   const admin = getSupabaseAdmin();
-  const [stats, companies] = await Promise.all([
-    fetchAllRows<TimingSnapshotRow>((from, to) =>
-      // Untyped client: the snapshot isn't in the generated types.
-      (admin as unknown as SupabaseClient)
-        .from("brand_campaign_stats_snapshot")
-        .select("company_id, campaigns, hour_counts, weekday_counts")
-        .neq("zone_label", "UTC")
-        .order("company_id")
-        .range(from, to)
-    ),
-    fetchAllRows((from, to) =>
-      admin
-        .from("companies")
-        .select("id, markets, primary_market_country")
-        .is("deleted_at", null)
-        .order("id")
-        .range(from, to)
-    )
-  ]);
-  const byId = new Map(companies.map((c) => [c.id, c]));
-  const out: BrandTiming[] = [];
-  for (const row of stats) {
-    const company = byId.get(row.company_id);
-    if (!company?.primary_market_country || !row.campaigns) continue;
-    out.push({
-      id: company.id,
-      country: company.primary_market_country,
-      markets: (company.markets ?? []).filter(Boolean),
-      sends: row.campaigns,
-      hourCounts: row.hour_counts ?? {},
-      dayCounts: row.weekday_counts ?? {}
-    });
+  try {
+    const [stats, companies, inboxes] = await Promise.all([
+      fetchAllRows<CampaignSnapshotRow>((from, to) =>
+        // Untyped client: the snapshot isn't in the generated types.
+        (admin as unknown as SupabaseClient)
+          .from("brand_campaign_stats_snapshot")
+          .select(
+            "company_id, campaigns, span_days, zone_label, discount_count, discount_depths, hour_counts, weekday_counts"
+          )
+          .order("company_id")
+          .range(from, to)
+      ),
+      fetchAllRows((from, to) =>
+        admin
+          .from("companies")
+          .select("id, markets, primary_market_country")
+          .is("deleted_at", null)
+          .order("id")
+          .range(from, to)
+      ),
+      fetchAllRows((from, to) =>
+        admin.from("company_inboxes").select("id, company_id").order("id").range(from, to)
+      )
+    ]);
+    const byId = new Map(companies.map((c) => [c.id, c]));
+    const inboxCount = new Map<string, number>();
+    for (const { company_id } of inboxes) {
+      inboxCount.set(company_id, (inboxCount.get(company_id) ?? 0) + 1);
+    }
+    const out: CampaignBrand[] = [];
+    for (const row of stats) {
+      const company = byId.get(row.company_id);
+      if (!company || !row.campaigns) continue;
+      out.push({
+        id: company.id,
+        country: company.primary_market_country,
+        markets: (company.markets ?? []).filter(Boolean),
+        sends: row.campaigns,
+        spanDays: Math.max(row.span_days, 1),
+        inboxes: inboxCount.get(company.id) ?? 1,
+        discountSends: row.discount_count,
+        discountDepths: (row.discount_depths ?? []).map(Number),
+        hasLocalTime: Boolean(company.primary_market_country) && row.zone_label !== "UTC",
+        hourCounts: row.hour_counts ?? {},
+        dayCounts: row.weekday_counts ?? {}
+      });
+    }
+    return out;
+  } catch (error) {
+    console.error("[docs/insights] campaign stats load failed", error);
+    return [];
   }
-  return out;
-}
+});
 
 /** Send hour and weekday, each brand counted in its own local time. */
 export const getSendTimeInsights = unstable_cache(
   async (): Promise<SendTimeInsights | null> => {
-    const brands = await loadBrandTimings().catch((error) => {
-      console.error("[docs/insights] send time load failed", error);
-      return [];
-    });
+    const brands = (await loadCampaignBrands()).filter((b) => b.hasLocalTime);
     if (brands.length === 0) return null;
 
     const { hourly, daily } = sumTiming(brands);
@@ -512,7 +515,7 @@ export const getSendTimeInsights = unstable_cache(
       brandCount: brands.length,
       hourly,
       daily,
-      byCountry: timingRows(brands, (b) => [b.country], countryName),
+      byCountry: timingRows(brands, (b) => (b.country ? [b.country] : []), countryName),
       byIndustry: timingRows(
         brands,
         (b) => b.markets,
@@ -525,136 +528,157 @@ export const getSendTimeInsights = unstable_cache(
   { revalidate: INSIGHT_TTL }
 );
 
-/* -------------------------------- Cadence --------------------------------- */
+/* ------------------------- Cadence and discounts -------------------------- */
+
+/** A brand's rate is quoted only after this many campaigns and days. */
+const MIN_CAMPAIGNS_FOR_RATE = 5;
+const MIN_DAYS_FOR_RATE = 28;
+/** An industry median needs this many brands. */
+const MIN_BRANDS_PER_MEDIAN = 15;
+
+function settledBrands(brands: CampaignBrand[]): CampaignBrand[] {
+  return brands.filter(
+    (b) => b.sends >= MIN_CAMPAIGNS_FOR_RATE && b.spanDays >= MIN_DAYS_FOR_RATE
+  );
+}
+
+/** Linear-interpolated quantile, matching Postgres `percentile_cont`. */
+function quantile(values: number[], q: number): number {
+  const xs = [...values].sort((a, b) => a - b);
+  const at = (xs.length - 1) * q;
+  const lo = Math.floor(at);
+  return xs[lo] + (xs[Math.ceil(at)] - xs[lo]) * (at - lo);
+}
+
+/** Median of `valueOf` per industry, highest first. */
+function industryMedians(
+  brands: CampaignBrand[],
+  valueOf: (b: CampaignBrand) => number
+): { industry: string; brandCount: number; median: number }[] {
+  const groups = new Map<string, number[]>();
+  for (const b of brands) {
+    for (const tag of b.markets) {
+      const values = groups.get(tag);
+      if (values) values.push(valueOf(b));
+      else groups.set(tag, [valueOf(b)]);
+    }
+  }
+  return [...groups.entries()]
+    .filter(([, values]) => values.length >= MIN_BRANDS_PER_MEDIAN)
+    .map(([key, values]) => ({
+      industry: prettyIndustry(key),
+      brandCount: values.length,
+      median: quantile(values, 0.5)
+    }))
+    .sort((a, b) => b.median - a.median);
+}
+
+const perWeekOf = (b: CampaignBrand) => (7 * b.sends) / b.spanDays;
+const discountShareOf = (b: CampaignBrand) => b.discountSends / b.sends;
 
 export type CadenceInsights = {
   brandCount: number;
-  avgPerWeek: number;
-  busiest: { industry: string; perWeek: number } | null;
-  calmest: { industry: string; perWeek: number } | null;
-  byIndustry: { industry: string; perWeek: number }[];
-  /** The busiest senders with a settled history, by emails per week. */
+  median: number;
+  /** The middle half of brands sits between these two. */
+  p25: number;
+  p75: number;
+  /** Share of brands (0 to 100) by emails per week. */
+  buckets: { label: string; share: number }[];
+  byIndustry: { industry: string; brandCount: number; median: number }[];
+  /** The busiest senders, by emails per week. */
   examples: ExampleBrand[];
 };
 
 export const getCadenceInsights = unstable_cache(
   async (): Promise<CadenceInsights | null> => {
-    const sample = await loadArchiveSample();
-    if (!sample) return null;
+    // One inbox only: following a brand's men's and women's lists would count
+    // more email than any one subscriber gets.
+    const brands = settledBrands(await loadCampaignBrands()).filter(
+      (b) => b.inboxes === 1
+    );
+    if (brands.length === 0) return null;
 
-    const agg = sample.stats;
-    const rates: number[] = [];
-    for (const a of agg.values()) {
-      if (a.n >= MIN_SENDS_PER_BRAND) rates.push(brandPerWeek(a));
-    }
-    if (rates.length === 0) return null;
-
-    const indMap = industryBrandMap(sample);
-    const byIndustry = topIndustries(indMap, MIN_BRANDS_PER_INDUSTRY, 6)
-      .map(({ key, brandIds }) => {
-        const rs: number[] = [];
-        for (const id of brandIds) {
-          const a = agg.get(id);
-          if (a && a.n >= MIN_SENDS_PER_BRAND) rs.push(brandPerWeek(a));
-        }
-        return rs.length ? { industry: prettyIndustry(key), perWeek: avg(rs) } : null;
-      })
-      .filter((x): x is NonNullable<typeof x> => x !== null);
-
-    const sorted = [...byIndustry].sort((a, b) => b.perWeek - a.perWeek);
-
-    // A month of history at least, so a launch-week burst can't top the list.
-    const busiest = [...agg.entries()]
-      .filter(
-        ([, a]) =>
-          a.n >= EXAMPLE_MIN_SENDS && a.maxMs - a.minMs >= 28 * 86_400_000
-      )
-      .map(([id, a]) => ({ id, value: brandPerWeek(a) }))
-      .sort((a, b) => b.value - a.value);
+    const rates = brands.map(perWeekOf);
+    const shareBetween = (lo: number, hi: number) =>
+      Math.round((100 * rates.filter((r) => r >= lo && r < hi).length) / rates.length);
 
     return {
-      brandCount: rates.length,
-      avgPerWeek: avg(rates),
-      busiest: sorted[0] ?? null,
-      calmest: sorted.length > 1 ? sorted[sorted.length - 1] : null,
-      byIndustry,
-      examples: await toExamples(busiest)
+      brandCount: brands.length,
+      median: quantile(rates, 0.5),
+      p25: quantile(rates, 0.25),
+      p75: quantile(rates, 0.75),
+      buckets: [
+        { label: "Less than 1", share: shareBetween(0, 1) },
+        { label: "1 to 2", share: shareBetween(1, 2) },
+        { label: "2 to 4", share: shareBetween(2, 4) },
+        { label: "4 to 7", share: shareBetween(4, 7) },
+        { label: "7 or more", share: shareBetween(7, Infinity) }
+      ],
+      byIndustry: industryMedians(brands, perWeekOf),
+      examples: await toExamples(
+        brands
+          .filter((b) => b.sends >= EXAMPLE_MIN_SENDS)
+          .map((b) => ({ id: b.id, value: perWeekOf(b) }))
+          .sort((a, b) => b.value - a.value)
+      )
     };
   },
-  ["docs-insights:cadence:v3"],
+  ["docs-insights:cadence:v4"],
   { revalidate: INSIGHT_TTL }
 );
 
-/* ------------------------------- Discounts -------------------------------- */
-
 export type DiscountInsights = {
-  /** Share of a typical brand's sends that carry a discount (brand-averaged). */
-  discountShare: number;
-  avgDepth: number;
-  maxDepth: number;
-  byIndustry: { industry: string; share: number; avgDepth: number }[];
-  /** Brands with the largest share of sends carrying an offer. */
+  brandCount: number;
+  /** Median share (0 to 100) of a brand's emails that name a percentage off. */
+  medianShare: number;
+  /** Share of brands that never named one, and that did in over half. */
+  neverShare: number;
+  overHalfShare: number;
+  /** Most widely used percentages, by share of discounting brands. */
+  depths: { depth: number; share: number }[];
+  byIndustry: { industry: string; brandCount: number; median: number }[];
+  /** Brands with the largest share of emails carrying an offer. */
   examples: ExampleBrand[];
 };
 
 export const getDiscountInsights = unstable_cache(
   async (): Promise<DiscountInsights | null> => {
-    const sample = await loadArchiveSample();
-    if (!sample) return null;
+    const brands = settledBrands(await loadCampaignBrands());
+    if (brands.length === 0) return null;
 
-    const agg = sample.stats;
-    const shares: number[] = [];
-    for (const a of agg.values()) {
-      if (a.n >= MIN_SENDS_PER_BRAND) shares.push(a.discCount / a.n);
+    const shareOfBrands = (test: (b: CampaignBrand) => boolean) =>
+      Math.round((100 * brands.filter(test).length) / brands.length);
+
+    const discounters = brands.filter((b) => b.discountSends > 0);
+    const depthBrands = new Map<number, number>();
+    for (const b of discounters) {
+      for (const depth of new Set(b.discountDepths)) {
+        depthBrands.set(depth, (depthBrands.get(depth) ?? 0) + 1);
+      }
     }
-    if (shares.length === 0) return null;
-
-    let depthSum = 0;
-    let depthN = 0;
-    let maxDepth = 0;
-    for (const a of agg.values()) {
-      depthSum += a.discDepthSum;
-      depthN += a.discCount;
-      if (a.discDepthMax > maxDepth) maxDepth = a.discDepthMax;
-    }
-
-    const indMap = industryBrandMap(sample);
-    const byIndustry = topIndustries(indMap, MIN_BRANDS_PER_INDUSTRY, 4)
-      .map(({ key, brandIds }) => {
-        const localShares: number[] = [];
-        let dSum = 0;
-        let dN = 0;
-        for (const id of brandIds) {
-          const a = agg.get(id);
-          if (!a || a.n < MIN_SENDS_PER_BRAND) continue;
-          localShares.push(a.discCount / a.n);
-          dSum += a.discDepthSum;
-          dN += a.discCount;
-        }
-        return localShares.length
-          ? {
-              industry: prettyIndustry(key),
-              share: Math.round(100 * avg(localShares)),
-              avgDepth: dN > 0 ? Math.round(dSum / dN) : 0
-            }
-          : null;
-      })
-      .filter((x): x is NonNullable<typeof x> => x !== null);
-
-    const heaviest = [...agg.entries()]
-      .filter(([, a]) => a.n >= EXAMPLE_MIN_SENDS && a.discCount > 0)
-      .map(([id, a]) => ({ id, value: Math.round((100 * a.discCount) / a.n) }))
-      .sort((a, b) => b.value - a.value);
 
     return {
-      discountShare: Math.round(100 * avg(shares)),
-      avgDepth: depthN > 0 ? Math.round(depthSum / depthN) : 0,
-      maxDepth: Math.round(maxDepth),
-      byIndustry,
-      examples: await toExamples(heaviest)
+      brandCount: brands.length,
+      medianShare: Math.round(100 * quantile(brands.map(discountShareOf), 0.5)),
+      neverShare: shareOfBrands((b) => b.discountSends === 0),
+      overHalfShare: shareOfBrands((b) => discountShareOf(b) > 0.5),
+      depths: [...depthBrands.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 8)
+        .map(([depth, n]) => ({
+          depth,
+          share: Math.round((100 * n) / discounters.length)
+        })),
+      byIndustry: industryMedians(brands, discountShareOf),
+      examples: await toExamples(
+        discounters
+          .filter((b) => b.sends >= EXAMPLE_MIN_SENDS)
+          .map((b) => ({ id: b.id, value: Math.round(100 * discountShareOf(b)) }))
+          .sort((a, b) => b.value - a.value)
+      )
     };
   },
-  ["docs-insights:discount:v3"],
+  ["docs-insights:discount:v4"],
   { revalidate: INSIGHT_TTL }
 );
 

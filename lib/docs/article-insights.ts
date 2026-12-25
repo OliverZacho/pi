@@ -133,8 +133,6 @@ async function buildEsp(): Promise<ArticleInsights> {
   const topThree = d.ranking.slice(0, 3).reduce((s, r) => s + r.share, 0);
 
   const tokens: Record<string, string> = {};
-  put(tokens, "brandCount", d.brandCount.toString());
-  put(tokens, "espBrandCount", d.espBrandCount.toString());
   put(tokens, "topEsp", d.top.label);
   put(tokens, "topEspShare", `${d.top.share}%`);
   put(tokens, "secondEsp", d.second?.label);
@@ -160,7 +158,7 @@ async function buildEsp(): Promise<ArticleInsights> {
   const figures: Record<string, FigureData> = {
     espShare: {
       kind: "shareBar",
-      caption: `Share of ${d.espBrandCount} tracked brands, by primary sending platform`,
+      caption: "Share of tracked brands, by primary sending platform",
       segments
     }
   };
@@ -209,10 +207,9 @@ function timingTable(
   return {
     kind: "table",
     caption,
-    columns: [firstColumn, "Brands", "Busiest hour", "Busiest day", "Quietest day"],
+    columns: [firstColumn, "Busiest hour", "Busiest day", "Quietest day"],
     rows: rows.map((r) => [
       r.label,
-      r.brandCount.toString(),
       formatHourOfDay(r.peakHour, { case: "lower" }),
       `${DAYS[r.peakDay]} (${r.peakDayShare}%)`,
       `${DAYS[r.quietDay]} (${r.quietDayShare}%)`
@@ -243,7 +240,6 @@ async function buildSendTime(): Promise<ArticleInsights> {
   const quietDay = daysRanked[daysRanked.length - 1];
 
   const tokens: Record<string, string> = {
-    brandCount: d.brandCount.toString(),
     sendCount: d.sendCount.toLocaleString("en-US"),
     peakHour: hour(peak.h),
     peakHourEnd: hour(peak.h + 1),
@@ -314,39 +310,58 @@ async function buildCadence(): Promise<ArticleInsights> {
   const d = await getCadenceInsights();
   if (!d) return EMPTY;
 
-  const tokens: Record<string, string> = {};
-  put(tokens, "brandCount", d.brandCount.toString());
-  put(tokens, "avgPerWeek", one(d.avgPerWeek));
-  put(tokens, "busiestIndustry", d.busiest?.industry);
-  put(tokens, "busiestPerWeek", d.busiest ? one(d.busiest.perWeek) : undefined);
-  put(tokens, "calmestIndustry", d.calmest?.industry);
-  put(tokens, "calmestPerWeek", d.calmest ? one(d.calmest.perWeek) : undefined);
+  const busiest = d.byIndustry[0];
+  const calmest = d.byIndustry[d.byIndustry.length - 1];
+  const [under1, oneToTwo, , fourToSeven, daily] = d.buckets;
 
-  const statItems: { value: string; label: string }[] = [
-    { value: `${one(d.avgPerWeek)}`, label: "Emails / week, typical brand" }
-  ];
-  if (d.busiest)
-    statItems.push({ value: `${one(d.busiest.perWeek)}`, label: `${d.busiest.industry} (busiest)` });
-  if (d.calmest)
-    statItems.push({ value: `${one(d.calmest.perWeek)}`, label: `${d.calmest.industry} (calmest)` });
+  const tokens: Record<string, string> = {
+    medianPerWeek: one(d.median),
+    p25: one(d.p25),
+    p75: one(d.p75),
+    underTwoShare: `${under1.share + oneToTwo.share}%`,
+    fourPlusShare: `${fourToSeven.share + daily.share}%`,
+    dailyShare: `${daily.share}%`
+  };
+  put(tokens, "busiestIndustry", busiest?.industry);
+  put(tokens, "busiestPerWeek", busiest && one(busiest.median));
+  put(tokens, "calmestIndustry", calmest?.industry);
+  put(tokens, "calmestPerWeek", calmest && one(calmest.median));
 
   const figures: Record<string, FigureData> = {
-    cadenceStats: { kind: "statStrip", items: statItems },
-    cadenceIndustries: {
+    cadenceStats: {
+      kind: "statStrip",
+      items: [
+        { value: one(d.median), label: "Emails a week from the typical brand" },
+        { value: `${one(d.p25)} to ${one(d.p75)}`, label: "Range for the middle half of brands" },
+        { value: `${daily.share}%`, label: "Of brands send 7 or more a week" }
+      ]
+    },
+    cadenceSpread: {
       kind: "rangeBars",
-      caption: "Average emails per week by industry — line marks the all-brand average",
-      reference: { label: "Average", value: d.avgPerWeek },
-      items: d.byIndustry.map((i) => ({
-        label: i.industry,
-        value: i.perWeek,
-        display: `${one(i.perWeek)}/wk`
+      caption: "Share of brands by emails per week",
+      keepOrder: true,
+      items: d.buckets.map((b) => ({
+        label: b.label,
+        value: b.share,
+        display: `${b.share}%`
       }))
     }
   };
+  if (d.byIndustry.length) {
+    figures.cadenceIndustries = {
+      kind: "table",
+      caption: "Emails per week from the typical (median) brand, by industry",
+      columns: ["Industry", "Emails a week"],
+      rows: d.byIndustry.map((i) => [
+        i.industry,
+        one(i.median)
+      ])
+    };
+  }
 
   const examples = examplesBlock(
-    "The busiest senders in the archive",
-    "Brands with at least a month of tracked history, ranked by how many emails they send a week.",
+    "The brands that email the most",
+    "Tracked brands ranked by emails per week. Open one to see how it fills the week.",
     d.examples,
     (b) => `${one(b.value)} a week`
   );
@@ -358,49 +373,58 @@ async function buildDiscount(): Promise<ArticleInsights> {
   const d = await getDiscountInsights();
   if (!d) return EMPTY;
 
-  const tokens: Record<string, string> = {};
-  put(tokens, "discountShare", `${d.discountShare}%`);
-  put(tokens, "avgDepth", `${d.avgDepth}%`);
-  put(tokens, "maxDepth", `${d.maxDepth}%`);
-  put(
-    tokens,
-    "discountByIndustry",
-    d.byIndustry.length
-      ? joinList(
-          d.byIndustry
-            .slice(0, 3)
-            .map((i) => `${i.industry} discounts ${i.share}% of its sends at ${i.avgDepth}% off`)
-        ) + "."
-      : undefined
-  );
+  const pct = (share: number) => `${Math.round(100 * share)}%`;
+  const top = d.byIndustry[0];
+  const [first, second] = d.depths;
+
+  const tokens: Record<string, string> = {
+    medianShare: `${d.medianShare}%`,
+    neverShare: `${d.neverShare}%`,
+    overHalfShare: `${d.overHalfShare}%`
+  };
+  put(tokens, "topDepth", first && `${first.depth}%`);
+  put(tokens, "topDepthShare", first && `${first.share}%`);
+  put(tokens, "secondDepth", second && `${second.depth}%`);
+  put(tokens, "secondDepthShare", second && `${second.share}%`);
+  put(tokens, "topIndustry", top?.industry);
+  put(tokens, "topIndustryShare", top && pct(top.median));
 
   const figures: Record<string, FigureData> = {
     discountStats: {
       kind: "statStrip",
       items: [
-        { value: `${d.discountShare}%`, label: "Of a brand's sends carry an offer" },
-        { value: `${d.avgDepth}%`, label: "Average discount depth" },
-        { value: `${d.maxDepth}%`, label: "Deepest cut on record" }
+        { value: `${d.medianShare}%`, label: "Of the typical brand's emails name a discount" },
+        { value: `${d.neverShare}%`, label: "Of brands never named one" },
+        { value: `${d.overHalfShare}%`, label: "Of brands do it in most emails" }
       ]
     },
-    discountIndustries: {
-      kind: "pairedBars",
-      caption: "How often each industry discounts versus how deep it cuts",
-      aLabel: "Share of sends discounted",
-      bLabel: "Average depth",
-      items: d.byIndustry.map((i) => ({
-        label: i.industry,
-        a: { value: i.share, display: `${i.share}%` },
-        b: { value: i.avgDepth, display: `${i.avgDepth}%` }
+    discountDepths: {
+      kind: "rangeBars",
+      caption: "Share of discounting brands that have used each percentage",
+      items: d.depths.map((x) => ({
+        label: `${x.depth}% off`,
+        value: x.share,
+        display: `${x.share}%`
       }))
     }
   };
+  if (d.byIndustry.length) {
+    figures.discountIndustries = {
+      kind: "table",
+      caption: "Share of the typical (median) brand's emails that name a discount",
+      columns: ["Industry", "Emails with a discount"],
+      rows: d.byIndustry.map((i) => [
+        i.industry,
+        pct(i.median)
+      ])
+    };
+  }
 
   const examples = examplesBlock(
     "The brands that discount most often",
     "Tracked brands ranked by the share of their emails that name a discount.",
     d.examples,
-    (b) => `${b.value}% of sends`
+    (b) => `${b.value}% of emails`
   );
 
   return { tokens, figures, examples };
@@ -411,6 +435,7 @@ async function buildContentMix(): Promise<ArticleInsights> {
   if (!d) return EMPTY;
 
   const tokens: Record<string, string> = {};
+  put(tokens, "sampleSize", d.sampleSize.toLocaleString("en-US"));
   put(tokens, "topType", d.top.label);
   put(tokens, "topTypeShare", `${d.top.share}%`);
   put(tokens, "secondType", d.second?.label);
