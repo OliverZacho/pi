@@ -59,6 +59,7 @@ function learnEntries(): MetadataRoute.Sitemap {
       .filter((article) => !article.draft)
       .map((article) => ({
         url: `${SITE_URL}/learn/${article.slug}`,
+        lastModified: article.updated,
         changeFrequency: "monthly" as const,
         priority: 0.6
       }))

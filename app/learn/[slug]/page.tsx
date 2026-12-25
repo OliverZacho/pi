@@ -5,7 +5,8 @@ import { notFound } from "next/navigation";
 import {
   DOC_CATEGORIES,
   getAllArticleSlugs,
-  getArticle
+  getArticle,
+  type DocList
 } from "@/lib/docs/content";
 import {
   loadArticleInsights,
@@ -63,6 +64,30 @@ function interpolate(
     }
   }
   return nodes;
+}
+
+/** A list section; items quoting an unavailable number are left out. */
+function SectionList({
+  list,
+  tokens
+}: {
+  list: DocList;
+  tokens: Record<string, string>;
+}) {
+  const Tag = list.ordered ? "ol" : "ul";
+  return (
+    <Tag className={styles.bodyList}>
+      {list.items.map((item) => {
+        const nodes = interpolate(item.body, tokens);
+        if (nodes === null) return null;
+        return (
+          <li key={item.title}>
+            <strong>{item.title}</strong> {nodes}
+          </li>
+        );
+      })}
+    </Tag>
+  );
 }
 
 /** Plain-string variant for FAQ answers / JSON-LD; `null` if a token is missing. */
@@ -141,6 +166,7 @@ export default async function ArticlePage({ params }: PageProps) {
       headline: article.title,
       description: article.description,
       mainEntityOfPage: url,
+      ...(article.updated ? { dateModified: article.updated } : {}),
       isAccessibleForFree: true,
       author: { "@type": "Organization", name: "Pirol", url: SITE_URL },
       publisher: { "@type": "Organization", name: "Pirol", url: SITE_URL }
@@ -196,7 +222,13 @@ export default async function ArticlePage({ params }: PageProps) {
                   if (nodes === null) return null;
                   return <p key={i}>{nodes}</p>;
                 })}
+                {section.list ? (
+                  <SectionList list={section.list} tokens={insights.tokens} />
+                ) : null}
                 {figure ? <InsightFigure figure={figure} /> : null}
+                {section.staticFigure ? (
+                  <InsightFigure figure={section.staticFigure} />
+                ) : null}
                 {section.cta ? (
                   <Link href={section.cta.href} className={styles.sectionCta}>
                     {section.cta.label}
