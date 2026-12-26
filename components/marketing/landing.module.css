@@ -79,6 +79,52 @@
   background: rgba(11, 11, 12, 0.05);
 }
 
+/* Phone-width menu button + dropdown standing in for the nav pill. */
+.mobileNav {
+  display: none;
+  position: relative;
+}
+
+.mobileNavBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px -12px rgba(0, 0, 0, 0.12);
+}
+
+.mobileNavMenu {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  z-index: 30;
+  min-width: 200px;
+  padding: 0.4rem;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 18px 44px -16px rgba(0, 0, 0, 0.28);
+}
+
+.mobileNavLink {
+  display: block;
+  padding: 0.7rem 0.75rem;
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.mobileNavLink:hover {
+  background: rgba(11, 11, 12, 0.05);
+}
+
 .searchWrap {
   display: flex;
   justify-content: center;
@@ -680,6 +726,11 @@
 
 @media (max-width: 640px) {
   .navPill { display: none; }
+  .mobileNav { display: block; }
+  .header { padding-inline: 1rem; }
+  .headerRight { gap: 0.25rem; }
+  .headerRight .linkBtn { padding-inline: 0.6rem; }
+  .headerRight .primaryBtn { padding-inline: 0.95rem; white-space: nowrap; }
   .heroWrap { padding: 3.5rem 1.25rem 5rem; }
   .card.hideOnMobile { display: none; }
 }

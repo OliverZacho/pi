@@ -18,7 +18,7 @@ type CompareRow = {
 };
 
 const COMPARE_PLANS = ["Free", "Solo", "Team"] as const;
-const FEATURED_PLAN = "Team";
+const FEATURED_PLAN = "Solo";
 
 const COMPARE_ROWS: CompareRow[] = [
   {

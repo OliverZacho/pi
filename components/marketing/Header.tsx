@@ -90,6 +90,77 @@ export function UserMenu({ user }: { user: HeaderUser }) {
   );
 }
 
+const NAV_LINKS = [
+  { href: "/explore", label: "Explore" },
+  // The brand directory is the public, indexable hub (/explore is disallowed
+  // in robots.txt), so it gets its own link from every marketing page's header.
+  { href: "/brands", label: "Brands" },
+  { href: "/learn", label: "Learn" },
+  { href: "/pricing", label: "Pricing" },
+];
+
+/**
+ * Phone-width replacement for the nav pill: a menu button with the same links
+ * in a dropdown. Hidden by CSS above the breakpoint.
+ */
+function MobileNav() {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div className={styles.mobileNav} ref={wrapRef}>
+      <button
+        type="button"
+        className={styles.mobileNavBtn}
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-label={open ? "Close menu" : "Open menu"}
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+          <path
+            d={open ? "M6 6l12 12M18 6 6 18" : "M4 7h16M4 12h16M4 17h16"}
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+        </svg>
+      </button>
+
+      {open && (
+        <nav className={styles.mobileNavMenu} aria-label="Primary">
+          {NAV_LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className={styles.mobileNavLink}
+              onClick={() => setOpen(false)}
+            >
+              {link.label}
+            </Link>
+          ))}
+        </nav>
+      )}
+    </div>
+  );
+}
+
 const SEARCH_HINTS = [
   "summer sale",
   "sustainability",
@@ -156,26 +227,17 @@ export default function Header() {
   return (
     <header className={styles.header}>
       <div className={styles.headerLeft}>
+        <MobileNav />
         <Link href="/" className={styles.logo} aria-label="Pirol home">
           <Logo className={styles.logoMark} />
         </Link>
 
         <nav className={styles.navPill} aria-label="Primary">
-          <Link href="/explore" className={styles.navLink}>
-            Explore
-          </Link>
-          {/* The brand directory is the public, indexable hub (/explore is
-              disallowed in robots.txt), so it gets its own link from every
-              marketing page's header. */}
-          <Link href="/brands" className={styles.navLink}>
-            Brands
-          </Link>
-          <Link href="/learn" className={styles.navLink}>
-            Learn
-          </Link>
-          <Link href="/pricing" className={styles.navLink}>
-            Pricing
-          </Link>
+          {NAV_LINKS.map((link) => (
+            <Link key={link.href} href={link.href} className={styles.navLink}>
+              {link.label}
+            </Link>
+          ))}
         </nav>
       </div>
 

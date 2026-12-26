@@ -52,6 +52,7 @@ const PLANS: Plan[] = [
     blurb: "For the individual marketer studying the competition.",
     monthly: 30,
     annual: 300,
+    featured: true,
     cta: "Get Solo",
     trialCta: "Start 14-day free trial",
     features: [
@@ -67,7 +68,6 @@ const PLANS: Plan[] = [
     blurb: "For marketing teams and agencies working together.",
     monthly: 90,
     annual: 900,
-    featured: true,
     cta: "Get Team",
     features: [
       "Up to 6 seats",

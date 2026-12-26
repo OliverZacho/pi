@@ -51,6 +51,7 @@ const PLANS: Plan[] = [
     blurb: "For the individual marketer studying the competition.",
     monthly: 30,
     annual: 300,
+    featured: true,
     cta: "Get Solo",
     trialCta: "Start 14-day free trial",
     features: [
@@ -68,7 +69,6 @@ const PLANS: Plan[] = [
     blurb: "For marketing teams and agencies working together.",
     monthly: 90,
     annual: 900,
-    featured: true,
     cta: "Get Team",
     features: [
       "Up to 6 seats",
@@ -233,7 +233,7 @@ export default function Pricing() {
             className={`${styles.card} ${plan.featured ? styles.cardFeatured : ""}`}
           >
             {plan.featured ? (
-              <span className={styles.ribbon}>Best for teams</span>
+              <span className={styles.ribbon}>Most popular</span>
             ) : null}
 
             <div className={styles.cardHead}>
