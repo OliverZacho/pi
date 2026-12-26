@@ -10,6 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import type { CompetitorSetSummary } from "@/lib/competitor-db";
+import SignupPromptModal from "@/components/common/SignupPromptModal";
 import styles from "./brand.module.css";
 
 const POPOVER_WIDTH = 280;
@@ -52,6 +53,11 @@ export default function BrandHeroActions({
     () => new Set(initialMembershipIds)
   );
 
+  // Which action a logged-out visitor just tried (the API answered 401), so
+  // we can ask them to sign up instead of silently undoing the click.
+  const [signupFor, setSignupFor] = useState<"follow" | "compare" | null>(null);
+  const closeSignupPrompt = useCallback(() => setSignupFor(null), []);
+
   const handleToggleFollow = useCallback(async () => {
     if (followPending) return;
     const next = !following;
@@ -64,6 +70,7 @@ export default function BrandHeroActions({
       );
       if (!response.ok) {
         setFollowing(!next);
+        if (response.status === 401) setSignupFor("follow");
       }
     } catch {
       setFollowing(!next);
@@ -120,6 +127,7 @@ export default function BrandHeroActions({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name, brandIds: [brandId] })
         });
+        if (response.status === 401) setSignupFor("compare");
         if (!response.ok) return null;
         const payload = (await response.json()) as {
           set?: { id: string; name: string; updatedAt: string; brands: unknown[] };
@@ -166,6 +174,21 @@ export default function BrandHeroActions({
         {following ? <CheckIcon /> : <PlusIcon />}
         <span>{following ? "Following" : "Follow brand"}</span>
       </button>
+      {signupFor ? (
+        <SignupPromptModal
+          title={
+            signupFor === "follow"
+              ? `Create a free account to follow ${brandName}`
+              : `Create a free account to compare ${brandName}`
+          }
+          text={
+            signupFor === "follow"
+              ? "Sign up for free to get new emails from the brands you follow in one feed."
+              : "Sign up for free to line brands up side by side."
+          }
+          onClose={closeSignupPrompt}
+        />
+      ) : null}
     </div>
   );
 }

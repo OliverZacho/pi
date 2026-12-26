@@ -88,15 +88,6 @@
   transform: translateY(-1px);
 }
 
-.secondaryArrow {
-  display: inline-block;
-  transition: transform 0.15s ease;
-}
-
-.secondaryBtn:hover .secondaryArrow {
-  transform: translateX(2px);
-}
-
 /* ---------- Right: animated fan ---------- */
 
 .visual {
@@ -138,7 +129,7 @@
   }
 }
 
-/* Hero "Log in" CTA: hidden pre-hydration when a session cookie exists. */
+/* Hero trial CTA: hidden pre-hydration when a session cookie exists. */
 :global(html[data-session]) .guestOnly {
   display: none;
 }

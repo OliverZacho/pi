@@ -1,6 +1,6 @@
 import Link from "next/link";
 import NewsletterFan from "./NewsletterFan";
-import HeroLoginLink from "./HeroLoginLink";
+import HeroTrialLink from "./HeroTrialLink";
 import styles from "./newsletter-hero.module.css";
 
 /**
@@ -23,7 +23,7 @@ export default function NewsletterFanHero() {
           <Link href="/explore" className={styles.primaryBtn}>
             Browse the archive
           </Link>
-          <HeroLoginLink />
+          <HeroTrialLink />
         </div>
       </div>
 

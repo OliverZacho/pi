@@ -123,9 +123,11 @@
     visibility: visible;
   }
 
-  /* Tighter gutters on phones, with enough top padding that page
-     headings clear the floating hamburger. */
-  .main {
+  /* Tighter gutters on phones, with enough top padding that page headings
+     clear the floating hamburger and the "Learn / Need help?" tab. Targets
+     the element rather than `.main` because every page in the shell brings
+     its own `.main` class with desktop padding, which would win on order. */
+  .shell main {
     padding: 4.4rem 1.1rem 3rem;
   }
 }
@@ -1278,88 +1280,6 @@
 }
 
 .saveQuotaCta:hover {
-  background: #1d4fd8;
-}
-
-/* ---------- Logged-out "sign up to save" modal ---------- */
-
-.signupModalBackdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  background: rgba(15, 23, 42, 0.55);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem;
-  animation: modalBackdropIn 140ms ease;
-}
-
-.signupModal {
-  position: relative;
-  width: 100%;
-  max-width: 380px;
-  padding: 1.75rem 1.5rem 1.5rem;
-  border-radius: 16px;
-  background: #ffffff;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.3);
-  text-align: center;
-  animation: modalDialogIn 180ms cubic-bezier(0.2, 0.7, 0.3, 1);
-}
-
-.signupModalClose {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.6rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: #64748b;
-  font-size: 1.2rem;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.signupModalClose:hover {
-  background: #f1f5f9;
-  color: #0f172a;
-}
-
-.signupModalTitle {
-  margin: 0 0 0.5rem;
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: #0f172a;
-}
-
-.signupModalText {
-  margin: 0 0 1.25rem;
-  font-size: 0.88rem;
-  line-height: 1.5;
-  color: #475569;
-}
-
-.signupModalCta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 42px;
-  border-radius: 10px;
-  background: #086e4b;
-  color: #ffffff;
-  font-size: 0.92rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.signupModalCta:hover {
   background: #1d4fd8;
 }
 

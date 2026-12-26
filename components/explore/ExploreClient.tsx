@@ -11,7 +11,10 @@ import type { CollectionSummary } from "@/lib/collections-db";
 import { EMAIL_CATEGORY_LABELS } from "@/lib/admin-types";
 import { COLOR_BUCKETS } from "@/lib/color-buckets";
 import { endOfDayInZone, parseDayKey, startOfDayInZone } from "@/lib/datetime";
+import SignupPromptModal from "@/components/common/SignupPromptModal";
 import TrackedUpgradeLink from "@/components/common/TrackedUpgradeLink";
+import { SOLO_TRIAL_CHECKOUT_HREF, TRIAL_PERIOD_DAYS } from "@/lib/trial";
+import { trackUpgradeClick } from "@/lib/upgrade-tracking";
 import EmailCard from "./EmailCard";
 import EmailModal from "./EmailModal";
 import { emitSavedDelta } from "./SidebarNotices";
@@ -260,9 +263,9 @@ export default function ExploreClient({
   const [saveLimitHit, setSaveLimitHit] = useState(false);
   // Logged-out visitors get a Save button too, but clicking it can't
   // persist anything — instead we pop a modal asking them to create a
-  // free account. `signupModalNext` is where /login sends them back to.
+  // free account.
   const [signupModalOpen, setSignupModalOpen] = useState(false);
-  const [signupModalNext, setSignupModalNext] = useState("/explore");
+  const closeSignupModal = useCallback(() => setSignupModalOpen(false), []);
   const [openPopover, setOpenPopover] = useState<PopoverName>(null);
   const [queryInput, setQueryInput] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -474,10 +477,6 @@ export default function ExploreClient({
   // pops a sign-up nudge. We capture the current path so /login can send
   // them straight back here once they have an account.
   const handleLoggedOutSave = useCallback(() => {
-    if (typeof window !== "undefined") {
-      const path = window.location.pathname + window.location.search;
-      setSignupModalNext(path.startsWith("/") ? path : "/explore");
-    }
     setSignupModalOpen(true);
   }, []);
 
@@ -1556,40 +1555,11 @@ export default function ExploreClient({
       ) : null}
 
       {signupModalOpen ? (
-        <div
-          className={styles.signupModalBackdrop}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="signup-modal-title"
-          onClick={() => setSignupModalOpen(false)}
-        >
-          <div
-            className={styles.signupModal}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <button
-              type="button"
-              className={styles.signupModalClose}
-              onClick={() => setSignupModalOpen(false)}
-              aria-label="Close"
-            >
-              ×
-            </button>
-            <h2 id="signup-modal-title" className={styles.signupModalTitle}>
-              Create a free account to save emails
-            </h2>
-            <p className={styles.signupModalText}>
-              Sign up for free to start saving emails to your gallery and pick
-              up where you left off.
-            </p>
-            <Link
-              href={`/signup?next=${encodeURIComponent(signupModalNext)}`}
-              className={styles.signupModalCta}
-            >
-              Sign up
-            </Link>
-          </div>
-        </div>
+        <SignupPromptModal
+          title="Create a free account to save emails"
+          text="Sign up for free to start saving emails to your gallery and pick up where you left off."
+          onClose={closeSignupModal}
+        />
       ) : null}
 
       {isPublic && allowSave ? (
@@ -1687,11 +1657,30 @@ export default function ExploreClient({
                 <p className={publicStyles.unlockText}>
                   {allowSave
                     ? `Free accounts see the first ${pageSize} results of every search. Upgrade to scroll the entire archive, save without limits, and unlock collections & compare.`
-                    : `You're seeing the first ${pageSize} results of every search. Create a free account to start saving emails, or subscribe to scroll the entire archive.`}
+                    : `You're seeing the first ${pageSize} results of every search. Try Solo free to scroll the entire archive, or create a free account to start saving emails.`}
                 </p>
-                <TrackedUpgradeLink source="explore_paywall" className={publicStyles.unlockCta}>
-                  View plans
-                </TrackedUpgradeLink>
+                {allowSave ? (
+                  <TrackedUpgradeLink source="explore_paywall" className={publicStyles.unlockCta}>
+                    View plans
+                  </TrackedUpgradeLink>
+                ) : (
+                  <div className={publicStyles.unlockActions}>
+                    {/* Plain anchor on purpose: see SOLO_TRIAL_CHECKOUT_HREF. */}
+                    <a
+                      href={SOLO_TRIAL_CHECKOUT_HREF}
+                      className={publicStyles.unlockCta}
+                      onClick={() => trackUpgradeClick("explore_paywall")}
+                    >
+                      Start {TRIAL_PERIOD_DAYS}-day free trial
+                    </a>
+                    <Link
+                      href="/signup?next=%2Fexplore"
+                      className={publicStyles.unlockSecondary}
+                    >
+                      Create free account
+                    </Link>
+                  </div>
+                )}
               </div>
             </div>
           ) : hasMore ? (
