@@ -34,7 +34,14 @@ const nextConfig: NextConfig = {
       { source: "/docs/:slug", destination: "/learn/:slug", permanent: true },
       // The video tutorials page was retired; it was in the sitemap, so send
       // anyone (or any crawler) still holding the URL to the help hub.
-      { source: "/tutorials", destination: "/help", permanent: true }
+      { source: "/tutorials", destination: "/help", permanent: true },
+      // The 2026 Black Friday report was retired after the season; the Learn
+      // article keeps its main findings. Temporary, so the URL can come back.
+      {
+        source: "/black-friday",
+        destination: "/learn/how-much-brands-discount#black-friday",
+        permanent: false
+      }
     ];
   }
 };

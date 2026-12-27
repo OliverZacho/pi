@@ -2,14 +2,12 @@ import SiteHeader from "@/components/marketing/SiteHeader";
 import NewsletterFanHero from "@/components/marketing/NewsletterFanHero";
 import LatestArrivals from "@/components/marketing/LatestArrivals";
 import HomeStory from "@/components/marketing/HomeStory";
-import BlackFridayTeaser from "@/components/marketing/BlackFridayTeaser";
 import HomeBrands from "@/components/marketing/HomeBrands";
 import PricingTeaser from "@/components/marketing/PricingTeaser";
 import SiteFooter from "@/components/marketing/SiteFooter";
 import { siteStructuredData } from "@/lib/structured-data";
 import { getArchiveStats } from "@/lib/marketing-stats";
 import { loadHomepageCategories } from "@/lib/brand-link-index";
-import { loadBlackFridayHeadline } from "@/lib/black-friday";
 import { loadLatestArrivals } from "@/lib/latest-arrivals";
 import styles from "@/components/marketing/landing.module.css";
 import { pageMetadata } from "@/lib/page-metadata";
@@ -26,10 +24,9 @@ export const metadata = pageMetadata({
 
 export default async function Home() {
   // Read once per hourly regeneration, together so none waits on another.
-  const [stats, brandCategories, blackFriday, arrivals] = await Promise.all([
+  const [stats, brandCategories, arrivals] = await Promise.all([
     getArchiveStats(),
     loadHomepageCategories(),
-    loadBlackFridayHeadline(),
     loadLatestArrivals()
   ]);
 
@@ -41,7 +38,6 @@ export default async function Home() {
       />
       <SiteHeader />
       <NewsletterFanHero />
-      {blackFriday && <BlackFridayTeaser headline={blackFriday} />}
       <LatestArrivals arrivals={arrivals} />
       <HomeStory stats={stats} />
       <HomeBrands categories={brandCategories} />

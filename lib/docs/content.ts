@@ -457,8 +457,7 @@ export const DOC_CATEGORIES: DocCategory[] = [
                 { label: "Week of 7 Dec", value: 28, display: "28%" },
                 { label: "Week of 14 Dec", value: 22, display: "22%" }
               ]
-            },
-            cta: { label: "Read the Black Friday report →", href: "/black-friday" }
+            }
           },
           {
             id: "without-discounts",
