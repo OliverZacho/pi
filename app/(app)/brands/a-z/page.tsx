@@ -34,7 +34,7 @@ export default async function BrandsAToZPage() {
       <header className={styles.heading}>
         <h1>All brands A to Z</h1>
         <p>
-          {brands.length} brands with enough email to analyse, listed by name.
+          Every brand with enough email to analyse, listed by name.
         </p>
       </header>
 

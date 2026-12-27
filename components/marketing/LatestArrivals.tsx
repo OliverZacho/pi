@@ -4,8 +4,9 @@ import type { LatestArrival } from "@/lib/latest-arrivals";
 import styles from "./latest-arrivals.module.css";
 
 /**
- * "Just in": the newest emails from well-known brands, with the time each one
- * landed. Server-rendered plain links, refreshed with the homepage every hour.
+ * "Just in": the newest emails from our Recommended brands, with the time each
+ * one landed. Each row opens that exact email in Explore. Refreshed with the
+ * homepage every hour.
  */
 export default function LatestArrivals({
   arrivals
@@ -27,7 +28,7 @@ export default function LatestArrivals({
         {arrivals.map((a) => (
           <li key={a.id}>
             <Link
-              href={`/brands/${a.slug}`}
+              href={`/explore?email=${a.id}`}
               prefetch={false}
               className={styles.row}
             >

@@ -273,8 +273,6 @@ export async function loadRelatedBrands(
 export type HomepageCategory = {
   /** Pretty label, e.g. "Home & Living". */
   label: string;
-  /** How many indexable brands carry this primary market. */
-  brandCount: number;
   brands: { slug: string; name: string }[];
 };
 
@@ -303,7 +301,6 @@ export async function loadHomepageCategories(
       .slice(0, categoryCount)
       .map(([market, list]) => ({
         label: formatMarketLabel(market),
-        brandCount: list.length,
         brands: [...list]
           .sort((a, b) => b.emailCount - a.emailCount || compareBrandNames(a, b))
           .slice(0, perCategory)

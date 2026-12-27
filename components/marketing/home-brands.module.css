@@ -57,26 +57,11 @@
   background: #ffffff;
 }
 
-.cardHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin: 0 0 0.9rem;
-}
-
 .cardTitle {
-  margin: 0;
+  margin: 0 0 0.9rem;
   font-size: 1.05rem;
   font-weight: 600;
   letter-spacing: -0.01em;
-}
-
-.cardCount {
-  font-size: 0.8rem;
-  font-weight: 400;
-  color: var(--ink-soft);
-  white-space: nowrap;
 }
 
 .list {

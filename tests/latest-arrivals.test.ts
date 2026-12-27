@@ -5,8 +5,8 @@ vi.mock("server-only", () => ({}));
 import { pickArrivals } from "@/lib/latest-arrivals";
 
 const brands = [
-  { id: "a", slug: "arket", name: "ARKET", domain: "arket.com" },
-  { id: "b", slug: "tekla", name: "Tekla", domain: "teklafabrics.com" }
+  { id: "a", name: "ARKET", logoUrl: null },
+  { id: "b", name: "Tekla", logoUrl: null }
 ];
 
 const row = (id: string, company_id: string | null, subject: string | null) => ({

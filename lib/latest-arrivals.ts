@@ -1,57 +1,16 @@
 /**
- * "Just in" on the homepage: the newest campaigns from a hand-picked set of
- * brands, with the time each one landed. It is the page's proof that the
+ * "Just in" on the homepage: the newest campaigns from the brands starred as
+ * Recommended in admin (`companies.is_curated`, the same list that drives
+ * Explore's Recommended feed), with the time each one landed. It is the page's proof that the
  * archive is alive, so it has to come from the database, never from a list
  * someone must remember to refresh.
  *
- * Rendered into the homepage's hourly ISR. Costs one indexed query per
- * regeneration; brand names, slugs and logos come from the cached catalogue.
+ * Rendered into the homepage's hourly ISR: two small queries per regeneration.
  */
 import { NON_CAMPAIGN_CATEGORIES } from "@/lib/admin-types";
-import { loadIndexableBrands, type IndexedBrand } from "@/lib/brand-link-index";
 import { resolveBrandLogo } from "@/lib/logo-dev";
+import { BRAND_LOGO_TRANSFORM, getSignedAssets } from "@/lib/storage";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-
-/**
- * Brands allowed on the front page, by slug. Picked for being widely known,
- * sending in English and sending often enough that the list keeps moving.
- */
-const FRONT_PAGE_SLUGS: ReadonlySet<string> = new Set([
-  "a-p-c",
-  "aesop",
-  "aime-leon-dore",
-  "arc-teryx",
-  "arket",
-  "by-malene-birger",
-  "byredo",
-  "coach",
-  "cos",
-  "everlane",
-  "ferm-living",
-  "filippa-k",
-  "frama",
-  "ganni",
-  "jacquemus",
-  "jo-malone",
-  "kith",
-  "marimekko",
-  "mr-porter",
-  "mytheresa",
-  "norse-projects",
-  "our-place",
-  "patagonia",
-  "ralph-lauren",
-  "rapha",
-  "reformation",
-  "rhode",
-  "s-zane",
-  "sams-e-sams-e",
-  "selfridges",
-  "stine-goya",
-  "teenage-engineering",
-  "tekla",
-  "tracksmith"
-]);
 
 const ARRIVAL_COUNT = 6;
 /** Fewer than this looks broken rather than live, so the section hides. */
@@ -64,11 +23,16 @@ const PERSONALISED = /\bbird\b/i;
 
 export type LatestArrival = {
   id: string;
-  slug: string;
   brand: string;
   logoUrl: string | null;
   subject: string;
   receivedAt: string;
+};
+
+type ArrivalBrand = {
+  id: string;
+  name: string;
+  logoUrl: string | null;
 };
 
 type ArrivalRow = {
@@ -81,7 +45,7 @@ type ArrivalRow = {
 /** Newest email per brand, newest first. `rows` must be sorted newest first. */
 export function pickArrivals(
   rows: ArrivalRow[],
-  brands: Pick<IndexedBrand, "id" | "slug" | "name" | "domain">[],
+  brands: ArrivalBrand[],
   count = ARRIVAL_COUNT
 ): LatestArrival[] {
   const byId = new Map(brands.map((b) => [b.id, b]));
@@ -94,9 +58,8 @@ export function pickArrivals(
     byId.delete(brand.id);
     picks.push({
       id: row.id,
-      slug: brand.slug,
       brand: brand.name,
-      logoUrl: resolveBrandLogo(null, null, brand.domain),
+      logoUrl: brand.logoUrl,
       subject,
       receivedAt: row.received_at
     });
@@ -107,13 +70,37 @@ export function pickArrivals(
 /** Never throws: a failure costs the homepage this section, never the page. */
 export async function loadLatestArrivals(): Promise<LatestArrival[]> {
   try {
-    const brands = (await loadIndexableBrands()).filter((b) =>
-      FRONT_PAGE_SLUGS.has(b.slug)
+    const supabase = getSupabaseAdmin();
+    const { data: companies, error: companiesError } = await supabase
+      .from("companies")
+      .select("id, name, domain, logo_source, logo_storage_path")
+      .eq("is_curated", true)
+      .is("deleted_at", null);
+    if (companiesError) throw new Error(companiesError.message);
+
+    // Logos an admin picked by hand win over Logo.dev, as everywhere else.
+    const manualPaths = (companies ?? []).flatMap((c) =>
+      c.logo_source === "manual" && c.logo_storage_path
+        ? [c.logo_storage_path]
+        : []
     );
+    const signed: Record<string, string> =
+      manualPaths.length > 0
+        ? await getSignedAssets(manualPaths, { transform: BRAND_LOGO_TRANSFORM })
+        : {};
+    const brands = (companies ?? []).map((c) => ({
+      id: c.id,
+      name: c.name,
+      logoUrl: resolveBrandLogo(
+        c.logo_storage_path ? (signed[c.logo_storage_path] ?? null) : null,
+        c.logo_source,
+        c.domain
+      )
+    }));
     if (brands.length === 0) return [];
 
     const since = new Date(Date.now() - MAX_AGE_HOURS * 3_600_000).toISOString();
-    const { data, error } = await getSupabaseAdmin()
+    const { data, error } = await supabase
       .from("captured_emails")
       .select("id, company_id, subject, received_at")
       .in(
