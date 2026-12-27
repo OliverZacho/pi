@@ -126,7 +126,7 @@ function IntelInspoSplit({ stats }: { stats: ArchiveStats }) {
           style={{ ["--i" as string]: 1 }}
         >
           <p className={styles.sideKicker}>Inspiration</p>
-          <EmailDeck active={grid.revealed} stats={stats} />
+          <EmailDeck active={grid.revealed} />
         </div>
       </div>
     </section>
@@ -303,7 +303,7 @@ const DECK_SIZE = DECK_EMAILS.length + 1; // + the archive card
 /** Self-shuffling deck. Top card slides off to the back every few
  *  seconds (click also advances). The sixth card is the archive CTA
  *  and lingers longer before the loop restarts. */
-function EmailDeck({ active, stats }: { active: boolean; stats: ArchiveStats }) {
+function EmailDeck({ active }: { active: boolean }) {
   const [top, setTop] = useState(0);
   const [leaving, setLeaving] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
@@ -378,7 +378,7 @@ function EmailDeck({ active, stats }: { active: boolean; stats: ArchiveStats }) 
           There are thousands more.
         </span>
         <span className={styles.deckCtaSub}>
-          {stats.brandsTotal} brands, new emails daily.
+          New emails every day.
         </span>
         <span className={styles.deckCtaLink}>
           Browse the archive
@@ -398,7 +398,6 @@ function StatTicker({ stats }: { stats: ArchiveStats }) {
 
   const tickerStats = [
     { value: stats.emails30d, label: "emails read" },
-    { value: stats.brandsActive30d, label: "brands sending" },
     { value: stats.discounts30d, label: "discounts measured" }
   ];
 

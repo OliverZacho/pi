@@ -36,12 +36,7 @@ export default function HomeBrands({
       <div className={styles.grid}>
         {categories.map((category) => (
           <div key={category.label} className={styles.card}>
-            <div className={styles.cardHead}>
-              <h3 className={styles.cardTitle}>{category.label}</h3>
-              <span className={styles.cardCount}>
-                {category.brandCount} brands
-              </span>
-            </div>
+            <h3 className={styles.cardTitle}>{category.label}</h3>
             <ul className={styles.list}>
               {category.brands.map((brand) => (
                 <li key={brand.slug}>

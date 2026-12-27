@@ -11,9 +11,6 @@ export default function BlackFridayTeaser({ headline: h }: { headline: BfHeadlin
       </p>
       <ul className={styles.stats}>
         <li>
-          <strong>{h.brands_live}</strong> brands live
-        </li>
-        <li>
           <strong>{h.bf_emails.toLocaleString("en-US")}</strong> emails
         </li>
         {h.median_discount != null && (
