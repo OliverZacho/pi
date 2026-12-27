@@ -266,40 +266,35 @@ function WordReel({ active }: { active: boolean }) {
    ----------------------------------------------------------------- */
 
 // REAL captured data, same source as the hero fan assets (every id is in
-// LOGIN_SHOWCASE, so the .webp exists). Brand names, subjects and send
-// times come from captured_emails; never guess these. Refreshed
-// 2026-07-31 — keep these recent, a stale deck makes the archive look
-// dead, and only use brands that are still sending.
+// LOGIN_SHOWCASE, so the .webp exists). Brand names and subjects come from
+// captured_emails; never guess these. No send dates here on purpose: the set
+// is picked by hand and would look stale within weeks. The dated proof that
+// the archive is live is LatestArrivals, which refreshes itself.
 const DECK_EMAILS = [
   {
-    src: "/hero-emails/468e051a-ca1d-4639-8c8f-aed05de83f63.webp",
-    brand: "Jacquemus",
-    subject: "Summer in color",
-    date: "Jul 6 · 6:31 PM"
-  },
-  {
-    src: "/hero-emails/54fafa4f-2a4e-4060-bf77-59ddc6b37a0f.webp",
-    brand: "Zara Home",
-    subject: "Discover this week's new arrivals",
-    date: "Jul 6 · 11:19 AM"
-  },
-  {
-    src: "/hero-emails/b85d6123-a8ba-45db-8efa-94fa89e45a55.webp",
+    src: "/hero-emails/79717570-2867-49cc-ba8e-4249420ab28c.webp",
     brand: "Tekla",
-    subject: "Iconic combinations",
-    date: "Jul 30 · 2:15 PM"
+    subject: "Organic cotton bathrobes"
   },
   {
-    src: "/hero-emails/e73f8145-dcea-4dbb-bbc3-81a7f2e41959.webp",
-    brand: "alo Yoga",
-    subject: "The Work Edit",
-    date: "Jun 26 · 9:48 PM"
+    src: "/hero-emails/6f87119e-ff26-40db-84d7-0cd7e25030f5.webp",
+    brand: "Patagonia",
+    subject: "A layer built for winter"
   },
   {
-    src: "/hero-emails/3024758c-5fc9-4261-a145-05a453b03776.webp",
-    brand: "FRAMA",
-    subject: "Last Day: Private Community Sale",
-    date: "Jul 31 · 8:01 AM"
+    src: "/hero-emails/29bc92c9-3918-4b22-9c6f-eecb10e2ed57.webp",
+    brand: "Marimekko",
+    subject: "Meet the new Unikko drop"
+  },
+  {
+    src: "/hero-emails/89ac4070-9036-44c5-8de0-017b3a4a411d.webp",
+    brand: "Arc'teryx",
+    subject: "New touring kits designed for deep days"
+  },
+  {
+    src: "/hero-emails/b0c61f87-a811-4a42-8e34-8cd6c32243a6.webp",
+    brand: "Samsøe Samsøe",
+    subject: "Bestsellers Worth Celebrating"
   }
 ];
 
@@ -355,12 +350,11 @@ function EmailDeck({ active, stats }: { active: boolean; stats: ArchiveStats }) 
           >
             <div className={styles.deckPreview}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={e.src} alt={`${e.brand} — ${e.subject}`} loading="lazy" />
+              <img src={e.src} alt={`${e.brand}: ${e.subject}`} loading="lazy" />
             </div>
             <div className={styles.deckMeta}>
               <span className={styles.deckBrand}>{e.brand}</span>
               <span className={styles.deckSubject}>{e.subject}</span>
-              <span className={styles.deckDate}>{e.date}</span>
             </div>
           </article>
         );

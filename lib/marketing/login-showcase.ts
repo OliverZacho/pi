@@ -1,20 +1,18 @@
 /**
- * Curated set of real captured newsletters shown as a 3D fanned stack on the
- * login page's visual panel.
+ * Real captured newsletters shown as a 3D fanned stack in the homepage hero
+ * and on the login and signup pages.
  *
- * Like the hero rotation, the HTML is snapshotted into
- * `public/hero-emails/{id}.html` by `scripts/snapshot-hero-emails.ts` so the
- * (public, logged-out) login page can render them statically — no DB call or
- * admin auth at request time.
+ * Each card is a pre-baked `public/hero-emails/{id}.webp`, so the pages need no
+ * database call for them. To refresh the set:
+ *   1. Swap the ids below.
+ *   2. npx --yes tsx scripts/snapshot-hero-emails.ts   (writes {id}.html)
+ *   3. npx --yes tsx scripts/screenshot-hero-emails.ts (writes {id}.webp)
+ * The fan only needs the .webp, so new .html snapshots need not be committed.
  *
- * Picked for recognizable wordmarks + strong hero imagery, since the fan only
- * reveals the top slice of each email. Re-run the snapshot script after editing
- * this list.
- *
- * Every brand here must still be SENDING — a dead sender on the front page
- * makes the archive look stale. Reviewed 2026-07-31 (dropped Muuto and SKIMS,
- * silent 43 and 42 days; dropped Ralph Lauren, 3 sends in 90 days). Re-check
- * with: count sends per brand over the last 30 days in captured_emails.
+ * Picked for recognizable wordmarks and strong imagery, since the fan only
+ * reveals the top slice of each email. Every brand must still be SENDING, and
+ * skip emails that date fast (Christmas deadlines) or show a personal promo
+ * code. Last refreshed 2026-12-27, all sent December 13 to 27.
  */
 
 export type ShowcaseNewsletter = {
@@ -23,24 +21,23 @@ export type ShowcaseNewsletter = {
 };
 
 export const LOGIN_SHOWCASE: ShowcaseNewsletter[] = [
-  { id: "d82efd81-e723-4cb0-9789-0d772928e3ad", brand: "GANNI" },
-  { id: "25339baf-3c61-4f17-9eaf-e61b3f63ad46", brand: "ARKET" },
-  { id: "9052ba84-215e-4bd7-9f90-a7ecb6fae7dc", brand: "Rapha" },
-  { id: "046e3f39-18f0-4cc4-9f70-1893ef5377a6", brand: "Georg Jensen" },
-  { id: "1acdc205-6046-4a99-adac-f40d50d9b058", brand: "Stine Goya" },
-  { id: "7002d123-edc8-4669-a4db-990a3ba56e08", brand: "HAY" },
-  { id: "4c3c5c21-fc44-4802-be19-e921b7426fcb", brand: "Samsøe Samsøe" },
-  { id: "653c71c8-fadd-4499-80b2-b50a390562c2", brand: "BYREDO" },
-  { id: "f15538ab-51fa-4147-85ee-952aa8cfd16b", brand: "Audo Copenhagen" },
-  { id: "5b6b0692-a38b-4184-9281-4fcc664739b6", brand: "Coffee Collective" },
-  { id: "080f1c61-dc56-41fb-8532-2ac56d7dda6e", brand: "Ferm Living" },
-  // Added 2026-07-31 to widen the pool; all sending within the last month.
-  { id: "468e051a-ca1d-4639-8c8f-aed05de83f63", brand: "Jacquemus" },
-  { id: "8f06670c-67a3-42af-806e-a62e9f3de376", brand: "Aesop" },
-  { id: "b85d6123-a8ba-45db-8efa-94fa89e45a55", brand: "Tekla" },
-  { id: "54fafa4f-2a4e-4060-bf77-59ddc6b37a0f", brand: "Zara Home" },
-  { id: "e73f8145-dcea-4dbb-bbc3-81a7f2e41959", brand: "alo Yoga" },
-  { id: "9b737276-713e-4049-b683-e693443c6373", brand: "By Malene Birger" },
-  { id: "fb26762f-35ff-4b14-80e5-ab94fb13f084", brand: "OpéraSport" },
-  { id: "3024758c-5fc9-4261-a145-05a453b03776", brand: "FRAMA" }
+  { id: "9c9b2a06-e7e0-4d10-871e-04327dc4eb2b", brand: "Sézane" },
+  { id: "89ac4070-9036-44c5-8de0-017b3a4a411d", brand: "Arc'teryx" },
+  { id: "6a75fb6f-d443-4f2e-ac0c-e5a9c0cdbe60", brand: "Louis Poulsen" },
+  { id: "d8f3dee4-030c-4241-aaf6-f4d2e1f87a16", brand: "Everlane" },
+  { id: "52dfeddc-ba0f-4d91-b8b2-ebb82e1fea97", brand: "alo Yoga" },
+  { id: "79717570-2867-49cc-ba8e-4249420ab28c", brand: "Tekla" },
+  { id: "e6e1e0b5-f7bd-4eb4-953f-a32d8dcaa408", brand: "Rapha" },
+  { id: "29bc92c9-3918-4b22-9c6f-eecb10e2ed57", brand: "Marimekko" },
+  { id: "f8c51ba0-a32a-4716-9a8b-1e5cdc423269", brand: "FRAMA" },
+  { id: "829f66e0-df22-4091-a1be-d1bb506a9d3f", brand: "GANNI" },
+  { id: "56f7ec6f-8aef-4506-b44c-7483e50c73b1", brand: "Georg Jensen" },
+  { id: "6f87119e-ff26-40db-84d7-0cd7e25030f5", brand: "Patagonia" },
+  { id: "836b8368-d51e-46f4-a1ee-6ea69c21bb02", brand: "ARKET" },
+  { id: "0911ee92-3449-4ab1-b074-d4c937b1b8c2", brand: "Stine Goya" },
+  { id: "98b40988-992c-4b6c-a4bc-1807f6b3d9f0", brand: "Zara Home" },
+  { id: "b0c61f87-a811-4a42-8e34-8cd6c32243a6", brand: "Samsøe Samsøe" },
+  { id: "42ad2a08-3caf-49ab-86d2-bffe0802cbd4", brand: "Aimé Leon Dore" },
+  { id: "9bedbe45-0f20-4021-b5dc-7aabb343613d", brand: "Teenage Engineering" },
+  { id: "288d23ef-61ef-4357-b39d-6a01a2d7d66d", brand: "Jacquemus" }
 ];
