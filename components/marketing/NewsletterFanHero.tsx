@@ -13,11 +13,11 @@ export default function NewsletterFanHero() {
     <section className={styles.hero} aria-label="Brand intelligence preview">
       <div className={styles.heroCopy}>
         <h1 className={styles.headline}>
-          Intelligence and inspiration across thousands of newsletters
+          See how the best brands do email
         </h1>
         <p className={styles.subhead}>
-          Every email from the brands you track — captured, analysed, and
-          searchable in one place.
+          Browse real newsletters from brands you admire. See how often they
+          send, what time of day, and how deep they discount.
         </p>
         <div className={styles.ctaRow}>
           <Link href="/explore" className={styles.primaryBtn}>

@@ -361,12 +361,6 @@
   text-overflow: ellipsis;
 }
 
-.deckDate {
-  font-size: 0.7rem;
-  color: #94a3b8;
-  font-variant-numeric: tabular-nums;
-}
-
 /* The archive card that closes the cycle */
 .deckCtaCard {
   display: flex;
