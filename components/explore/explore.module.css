@@ -101,15 +101,22 @@
     background: rgba(15, 23, 42, 0.06);
   }
 
+  /* The drawer floats inside the viewport instead of touching its edges.
+     iOS Safari doesn't let fixed elements reach behind its status bar and
+     toolbar; it paints those strips in the backdrop's dimmed color, so an
+     edge-to-edge drawer looks chopped off at the top and bottom. */
   .sidebar {
     position: fixed;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    height: 100dvh;
-    width: min(300px, 85vw);
+    top: 0.6rem;
+    left: 0.6rem;
+    bottom: 0.6rem;
+    height: auto;
+    width: min(300px, 82vw);
+    border-right: 0;
+    border-radius: 22px;
+    overscroll-behavior: contain;
     z-index: 53;
-    transform: translateX(-105%);
+    transform: translateX(calc(-100% - 1.2rem));
     /* visibility flips to hidden only after the slide-out finishes, so
        the closed drawer is untabbable without cutting the animation */
     transition: transform 220ms ease, visibility 220ms;
