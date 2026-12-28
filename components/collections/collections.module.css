@@ -1525,6 +1525,31 @@ select.ruleOperator:focus {
   background: #fef2f2;
 }
 
+/* Narrow screens: label and actions share the first row and the conditions
+   get a full-width row below. On one row the list shrinks to nothing and
+   its chips slide underneath the buttons. */
+@media (max-width: 960px) {
+  .rulesSummaryActions {
+    margin-left: auto;
+  }
+
+  .rulesSummaryList {
+    order: 1;
+    flex: 1 0 100%;
+  }
+
+  .rulesSummaryChip {
+    max-width: 100%;
+    /* A long brand list wraps; a full pill radius would clip its corners. */
+    border-radius: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .rulesSummaryChipLabel {
+    flex-shrink: 0;
+  }
+}
+
 /* Public share page hint */
 
 .publicBanner {
