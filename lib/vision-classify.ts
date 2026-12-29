@@ -1,5 +1,6 @@
 import { Buffer } from "node:buffer";
 import type { EmailCategory } from "./admin-types";
+import { temperatureFor } from "./anthropic-request";
 import { recordAnthropicUsage } from "./anthropic-usage";
 import { startOfDayInZone } from "./datetime";
 import type { MirroredImage } from "./storage";
@@ -227,7 +228,7 @@ async function callAnthropicVision(args: {
   const body = {
     model: args.model,
     max_tokens: 1024,
-    temperature: 0,
+    ...temperatureFor(args.model, 0),
     system:
       "You analyze the hero image of a marketing email and extract products visible in the image. " +
       "Always call the extract_products tool exactly once. " +

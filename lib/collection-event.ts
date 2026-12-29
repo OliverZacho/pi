@@ -1,3 +1,4 @@
+import { temperatureFor } from "./anthropic-request";
 import { recordAnthropicUsage } from "./anthropic-usage";
 import {
   CAMPAIGN_PHASES,
@@ -92,10 +93,11 @@ export async function detectCollectionEvent(
 
   const today = new Date().toISOString().slice(0, 10);
 
+  const model = getModel();
   const body = {
-    model: getModel(),
+    model,
     max_tokens: 4096,
-    temperature: 0,
+    ...temperatureFor(model, 0),
     system:
       "You analyze a user's collection of marketing emails from an email-marketing archive. " +
       "You must always call the detect_collection_event tool exactly once; never reply with prose. " +

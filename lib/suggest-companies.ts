@@ -1,3 +1,4 @@
+import { temperatureFor } from "./anthropic-request";
 import { recordAnthropicUsage } from "./anthropic-usage";
 
 const DEFAULT_MODEL = "claude-haiku-4-5";
@@ -194,7 +195,7 @@ export async function suggestCompanies(
   const body = {
     model,
     max_tokens: 4096,
-    temperature: 0.3,
+    ...temperatureFor(model, 0.3),
     system: useWebSearch ? systemWithSearch : systemWithoutSearch,
     tools,
     tool_choice: { type: "auto" },

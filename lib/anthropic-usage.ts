@@ -57,6 +57,9 @@ type ModelRate = {
 };
 
 const MODEL_PRICING: Record<string, ModelRate> = {
+  // Haiku 5.5, for prompts up to 100K tokens (5x these rates above that; our
+  // prompts are a few thousand).
+  haiku5: { inputPerMillion: 0.1, outputPerMillion: 0.5, cacheWritePerMillion: 0.125, cacheWrite1hPerMillion: 0.2, cacheReadPerMillion: 0.01 },
   haiku: { inputPerMillion: 1, outputPerMillion: 5, cacheWritePerMillion: 1.25, cacheWrite1hPerMillion: 2, cacheReadPerMillion: 0.1 },
   sonnet: { inputPerMillion: 3, outputPerMillion: 15, cacheWritePerMillion: 3.75, cacheWrite1hPerMillion: 6, cacheReadPerMillion: 0.3 },
   opus: { inputPerMillion: 5, outputPerMillion: 25, cacheWritePerMillion: 6.25, cacheWrite1hPerMillion: 10, cacheReadPerMillion: 0.5 }
@@ -67,11 +70,13 @@ const WEB_SEARCH_USD_PER_REQUEST = 0.01;
 
 /**
  * Resolves a model id (e.g. `claude-haiku-4-5`, or an env override) to its
- * price tier by family. Falls back to Sonnet rates for an unrecognised id so we
- * never silently undercount a new model.
+ * price tier by family (and generation, where the price changed). Falls back to
+ * Sonnet rates for an unrecognised id so we never silently undercount a new
+ * model.
  */
 function rateForModel(model: string): ModelRate {
   const lower = model.toLowerCase();
+  if (lower.includes("haiku-5")) return MODEL_PRICING.haiku5;
   if (lower.includes("haiku")) return MODEL_PRICING.haiku;
   if (lower.includes("opus")) return MODEL_PRICING.opus;
   if (lower.includes("sonnet")) return MODEL_PRICING.sonnet;
