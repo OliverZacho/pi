@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { classifyEmail, countryCodeTld } from "@/lib/classify";
+import { classifyEmail, countryCodeTld, shortenLinks } from "@/lib/classify";
 
 const ORIGINAL_ENV = { ...process.env };
 
@@ -464,5 +464,61 @@ describe("countryCodeTld", () => {
     expect(countryCodeTld("team@vercel.io")).toBeNull();
     expect(countryCodeTld(undefined)).toBeNull();
     expect(countryCodeTld("localhost")).toBeNull();
+  });
+});
+
+describe("long links", () => {
+  const longUrl = `https://www.brand.dk/sale/shoes?utm_source=mail&token=${"a".repeat(120)}`;
+
+  it("shows the model a short alias and stores the real link", async () => {
+    process.env.ANTHROPIC_API_KEY = "sk-ant-test";
+    const { text } = shortenLinks(`Shop now ${longUrl}`);
+    const alias = text.replace("Shop now ", "");
+    expect(alias.length).toBeLessThan(60);
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      anthropicResponse({
+        category: "products",
+        confidence: 0.9,
+        reasoning: "Shoes.",
+        primary_cta_text: "Shop now",
+        primary_cta_url_hint: alias
+      })
+    );
+    const result = await classifyEmail({
+      subject: "Shoes",
+      html: "",
+      plainText: `Shop now ${longUrl}`
+    });
+
+    const body = String((fetchSpy.mock.calls[0][1] as RequestInit).body);
+    expect(body).not.toContain(longUrl);
+    expect(result.primaryCtaUrlHint).toBe(longUrl);
+  });
+
+  it("leaves short links alone and reuses the alias for repeated links", () => {
+    const { text, originals } = shortenLinks(`https://brand.dk/a ${longUrl} ${longUrl}`);
+    const [short, first, second] = text.split(" ");
+    expect(short).toBe("https://brand.dk/a");
+    expect(first).toBe(second);
+    expect(originals.size).toBe(1);
+  });
+});
+
+describe("temperature", () => {
+  it.each([
+    ["claude-haiku-4-5", 0],
+    ["claude-haiku-5-5", undefined]
+  ])("is only sent to models that accept it (%s)", async (model, expected) => {
+    process.env.ANTHROPIC_API_KEY = "sk-ant-test";
+    process.env.ANTHROPIC_MODEL = model;
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        anthropicResponse({ category: "sale", confidence: 0.9, reasoning: "Sale." })
+      );
+    await classifyEmail({ subject: "Hi", html: "<p>Hi</p>" });
+    const body = JSON.parse(String((fetchSpy.mock.calls[0][1] as RequestInit).body));
+    expect(body.temperature).toBe(expected);
   });
 });
