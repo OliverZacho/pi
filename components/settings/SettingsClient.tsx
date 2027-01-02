@@ -11,7 +11,7 @@ import type {
 } from "@/lib/notification-prefs";
 import styles from "./settings.module.css";
 
-type TabId = "user" | "notifications" | "team" | "billing";
+export type TabId = "user" | "notifications" | "team" | "billing";
 
 type Tab = {
   id: TabId;
@@ -71,6 +71,8 @@ export type SmartCollectionPref = {
 };
 
 type Props = {
+  /** Tab to open on, so emails can link straight to a section. */
+  initialTab: TabId;
   /** Signed-in user's email — prefilled into the User tab. */
   email: string;
   /**
@@ -121,6 +123,7 @@ type Props = {
 };
 
 export default function SettingsClient({
+  initialTab,
   email,
   emailDomain,
   viewerId,
@@ -136,7 +139,7 @@ export default function SettingsClient({
   notificationsEnabled,
   smartCollections
 }: Props) {
-  const [activeTab, setActiveTab] = useState<TabId>("user");
+  const [activeTab, setActiveTab] = useState<TabId>(initialTab);
 
   return (
     <div className={styles.wrap}>
