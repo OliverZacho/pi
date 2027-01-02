@@ -19,6 +19,7 @@ import {
 } from "@/lib/teams-db";
 import SettingsClient, {
   type BillingInfo,
+  type TabId,
   type TeamMembershipInfo
 } from "@/components/settings/SettingsClient";
 import styles from "@/components/explore/explore.module.css";
@@ -27,7 +28,17 @@ export const metadata = {
   title: "Settings — Pirol"
 };
 
-export default async function SettingsPage() {
+// Tabs reachable as /settings?tab=…; anything else opens the User tab.
+const LINKABLE_TABS: readonly TabId[] = ["user", "notifications", "team", "billing"];
+
+type PageProps = {
+  searchParams: Promise<{ tab?: string | string[] }>;
+};
+
+export default async function SettingsPage({ searchParams }: PageProps) {
+  const { tab } = await searchParams;
+  const initialTab = LINKABLE_TABS.find((id) => id === tab) ?? "user";
+
   // Settings stays open to any signed-in user so an unpaid visitor can
   // manage their account and reach billing to subscribe — only logged-out
   // visitors are bounced.
@@ -35,7 +46,10 @@ export default async function SettingsPage() {
   const viewer = await getViewer();
 
   if (!viewer) {
-    redirect("/login?next=/settings");
+    // Keep the tab through login, so an email's "Unsubscribe" link still
+    // lands on the notification controls.
+    const next = initialTab === "user" ? "/settings" : `/settings?tab=${initialTab}`;
+    redirect(`/login?next=${encodeURIComponent(next)}`);
   }
 
   const { userId, hasAccess } = viewer;
@@ -144,6 +158,7 @@ export default async function SettingsPage() {
       </header>
 
       <SettingsClient
+        initialTab={initialTab}
         email={email}
         emailDomain={emailDomain}
         viewerId={userId}

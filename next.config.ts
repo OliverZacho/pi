@@ -35,6 +35,13 @@ const nextConfig: NextConfig = {
       // The video tutorials page was retired; it was in the sitemap, so send
       // anyone (or any crawler) still holding the URL to the help hub.
       { source: "/tutorials", destination: "/help", permanent: true },
+      // The "Change frequency" and "Unsubscribe" links in every notification
+      // email point here. Keep it working: sent emails can't be updated.
+      {
+        source: "/settings/notifications",
+        destination: "/settings?tab=notifications",
+        permanent: false
+      },
       // The 2026 Black Friday report was retired after the season; the Learn
       // article keeps its main findings. Temporary, so the URL can come back.
       {
